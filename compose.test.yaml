@@ -1,0 +1,47 @@
+name: service-tickets-test
+
+# Disposable test stack: separate project name, database and in-memory storage. Never touches the demo volume.
+# Run: docker compose -f compose.test.yaml run --rm --build backend-test
+services:
+  mysql-test:
+    image: mysql:8.4.13
+    environment:
+      MYSQL_DATABASE: service_tickets_test
+      MYSQL_USER: tickets_test
+      MYSQL_PASSWORD: local-only-test-password
+      MYSQL_ROOT_PASSWORD: local-only-test-root-password
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  backend-test:
+    build:
+      context: ./backend
+      target: test
+    environment:
+      DB_HOST: mysql-test
+      DB_PORT: "3306"
+      DB_NAME: service_tickets_test
+      DB_USER: tickets_test
+      DB_PASSWORD: local-only-test-password
+    volumes:
+      - ./contracts:/contracts:ro
+    depends_on:
+      mysql-test:
+        condition: service_healthy
+
+  frontend-test:
+    build:
+      context: ./frontend
+      target: test
+    volumes:
+      - ./contracts:/contracts:ro

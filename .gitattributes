@@ -1,0 +1,5 @@
+# Keep LF in the repo so shell scripts, Dockerfiles and nginx.conf work inside Linux containers on Windows clones.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary

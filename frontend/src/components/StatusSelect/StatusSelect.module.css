@@ -1,0 +1,14 @@
+.wrapper {
+  min-width: 110px;
+}
+
+.select {
+  composes: control from '../shared.module.css';
+  min-height: 34px;
+  padding: 4px 8px;
+}
+
+.error {
+  composes: fieldError from '../shared.module.css';
+  font-size: 0.8125rem;
+}

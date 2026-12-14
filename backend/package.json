@@ -1,0 +1,39 @@
+{
+  "name": "service-tickets-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "generate": "tsoa spec-and-routes",
+    "build": "npm run generate && tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "npm run generate && tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --config vitest.config.mts",
+    "test:integration": "npm run generate && vitest run --config vitest.integration.config.mts"
+  },
+  "dependencies": {
+    "@tsoa/runtime": "6.6.0",
+    "express": "5.3.0",
+    "mysql2": "3.26.6",
+    "reflect-metadata": "0.2.2",
+    "swagger-ui-dist": "5.36.0",
+    "typeorm": "0.3.31"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@tsoa/cli": "6.6.0",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/supertest": "6.0.3",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "supertest": "7.3.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "4.1.12"
+  }
+}

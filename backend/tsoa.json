@@ -1,0 +1,20 @@
+{
+  "entryFile": "src/main.ts",
+  "noImplicitAdditionalProperties": "throw-on-extras",
+  "controllerPathGlobs": ["src/controllers/*Controller.ts"],
+  "spec": {
+    "outputDirectory": "src/generated",
+    "specFileBaseName": "openapi",
+    "specVersion": 3,
+    "name": "Service Tickets API",
+    "description": "Local demo API for the Hebrew service-ticket screen. No authentication: keep it on loopback.",
+    "version": "1.0.0",
+    "basePath": "/api"
+  },
+  "routes": {
+    "routesDir": "src/generated",
+    "middleware": "express",
+    "iocModule": "src/infrastructure/di/ioc",
+    "basePath": "/api"
+  }
+}

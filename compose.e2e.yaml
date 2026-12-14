@@ -1,0 +1,168 @@
+name: service-tickets-e2e
+
+# Isolated browser-test stacks. Never touches the demo volume; all databases live in memory.
+# Run:   docker compose -f compose.e2e.yaml run --rm --build playwright
+# Clean: docker compose -f compose.e2e.yaml down
+#
+# "seeded"  - fresh demo seed (25 tickets).
+# "fixture" - empty database; the test creates 11 open tickets through the API.
+# Each web container reaches its own backend under the name "backend", exactly like compose.yaml.
+# Each stack has the same startup chain and database users as compose.yaml:
+#   mysql -> migrate (owner) -> db-init (root grants the runtime user) -> backend (runtime user).
+
+x-mysql: &mysql
+  image: mysql:8.4.13
+  environment:
+    MYSQL_DATABASE: service_tickets
+    MYSQL_USER: tickets_app
+    MYSQL_PASSWORD: local-only-e2e-password
+    MYSQL_ROOT_PASSWORD: local-only-e2e-root-password
+  command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--default-time-zone=+00:00"]
+  tmpfs:
+    - /var/lib/mysql
+  healthcheck:
+    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+    interval: 3s
+    timeout: 5s
+    retries: 40
+    start_period: 20s
+
+x-migrate: &migrate
+  build: { context: ./backend, target: runtime }
+  command: ["node", "dist/migrate.js"]
+  healthcheck: { disable: true }
+  restart: "no"
+
+x-migrate-env: &migrate-env
+  DB_PORT: "3306"
+  DB_NAME: service_tickets
+  DB_USER: tickets_app
+  DB_PASSWORD: local-only-e2e-password
+
+# Same grants as compose.yaml.
+x-db-init: &db-init
+  image: mysql:8.4.13
+  entrypoint: ["sh", "-c"]
+  command:
+    - |
+      set -e
+      mysql --host="$$MYSQL_HOST" --user=root --execute="
+        CREATE USER IF NOT EXISTS 'tickets_runtime'@'%' IDENTIFIED BY 'local-only-e2e-runtime-password';
+        REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'tickets_runtime'@'%';
+        GRANT SELECT, INSERT ON service_tickets.tickets TO 'tickets_runtime'@'%';
+        GRANT UPDATE (status) ON service_tickets.tickets TO 'tickets_runtime'@'%';"
+  tmpfs:
+    - /var/lib/mysql
+  restart: "no"
+
+x-backend-env: &backend-env
+  PORT: "3000"
+  DB_PORT: "3306"
+  DB_NAME: service_tickets
+  DB_USER: tickets_runtime
+  DB_PASSWORD: local-only-e2e-runtime-password
+  API_DOCS_ENABLED: "true"
+
+services:
+  seeded-mysql:
+    <<: *mysql
+    networks: [seeded]
+
+  seeded-migrate:
+    <<: *migrate
+    environment:
+      <<: *migrate-env
+      DB_HOST: seeded-mysql
+      SEED_DEMO_DATA: "true"
+    depends_on:
+      seeded-mysql: { condition: service_healthy }
+    networks: [seeded]
+
+  seeded-db-init:
+    <<: *db-init
+    environment:
+      MYSQL_HOST: seeded-mysql
+      MYSQL_PWD: local-only-e2e-root-password
+    depends_on:
+      seeded-migrate: { condition: service_completed_successfully }
+    networks: [seeded]
+
+  seeded-backend:
+    build: { context: ./backend, target: runtime }
+    environment:
+      <<: *backend-env
+      DB_HOST: seeded-mysql
+    depends_on:
+      seeded-db-init: { condition: service_completed_successfully }
+    networks:
+      seeded:
+        aliases: [backend]
+
+  seeded-web:
+    build: { context: ./frontend, target: runtime }
+    depends_on:
+      seeded-backend: { condition: service_healthy }
+    networks: [seeded]
+
+  fixture-mysql:
+    <<: *mysql
+    networks: [fixture]
+
+  fixture-migrate:
+    <<: *migrate
+    environment:
+      <<: *migrate-env
+      DB_HOST: fixture-mysql
+      SEED_DEMO_DATA: "false"
+    depends_on:
+      fixture-mysql: { condition: service_healthy }
+    networks: [fixture]
+
+  fixture-db-init:
+    <<: *db-init
+    environment:
+      MYSQL_HOST: fixture-mysql
+      MYSQL_PWD: local-only-e2e-root-password
+    depends_on:
+      fixture-migrate: { condition: service_completed_successfully }
+    networks: [fixture]
+
+  fixture-backend:
+    build: { context: ./backend, target: runtime }
+    environment:
+      <<: *backend-env
+      DB_HOST: fixture-mysql
+    depends_on:
+      fixture-db-init: { condition: service_completed_successfully }
+    networks:
+      fixture:
+        aliases: [backend]
+
+  fixture-web:
+    build: { context: ./frontend, target: runtime }
+    depends_on:
+      fixture-backend: { condition: service_healthy }
+    networks: [fixture]
+
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    working_dir: /e2e
+    environment:
+      SEEDED_URL: http://seeded-web:8080
+      FIXTURE_URL: http://fixture-web:8080
+      CI: "true"
+    volumes:
+      - ./e2e:/e2e
+      - e2e-node-modules:/e2e/node_modules
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    depends_on:
+      seeded-web: { condition: service_healthy }
+      fixture-web: { condition: service_healthy }
+    networks: [seeded, fixture]
+
+networks:
+  seeded:
+  fixture:
+
+volumes:
+  e2e-node-modules:

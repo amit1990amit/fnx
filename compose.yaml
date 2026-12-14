@@ -1,0 +1,113 @@
+name: service-tickets
+
+# Local demo only. Defaults below are throwaway local credentials; override them with an optional .env file.
+#
+# Startup order: mysql (healthy) -> migrate (schema owner: migrations + demo seed, then exits)
+#   -> db-init (root: runtime user with minimal grants, then exits) -> backend (runtime user) -> web.
+# Two database users:
+#   DB_MIGRATION_USER  schema owner, created by the MySQL image. Used only by the migrate step.
+#   DB_USER            runtime user for the API: SELECT and INSERT on tickets, UPDATE of status only.
+services:
+  mysql:
+    image: mysql:8.4.13
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-service_tickets}
+      MYSQL_USER: ${DB_MIGRATION_USER:-tickets_app}
+      MYSQL_PASSWORD: ${DB_MIGRATION_PASSWORD:-local-only-app-password}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-local-only-root-password}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+    # No ports: MySQL is reachable only inside the Compose network.
+
+  migrate:
+    build:
+      context: ./backend
+      target: runtime
+    command: ["node", "dist/migrate.js"]
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-service_tickets}
+      DB_USER: ${DB_MIGRATION_USER:-tickets_app}
+      DB_PASSWORD: ${DB_MIGRATION_PASSWORD:-local-only-app-password}
+      SEED_DEMO_DATA: "true"
+    healthcheck:
+      disable: true
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  db-init:
+    image: mysql:8.4.13
+    entrypoint: ["sh", "-c"]
+    # Idempotent: runs on every start and resets the runtime user to exactly these grants.
+    command:
+      - |
+        set -e
+        if [ "$$DB_USER" = "$$DB_MIGRATION_USER" ]; then
+          echo "DB_USER must differ from DB_MIGRATION_USER" >&2
+          exit 1
+        fi
+        mysql --host=mysql --user=root --execute="
+          CREATE USER IF NOT EXISTS '$$DB_USER'@'%' IDENTIFIED BY '$$DB_PASSWORD';
+          ALTER USER '$$DB_USER'@'%' IDENTIFIED BY '$$DB_PASSWORD';
+          REVOKE ALL PRIVILEGES, GRANT OPTION FROM '$$DB_USER'@'%';
+          GRANT SELECT, INSERT ON \`$$DB_NAME\`.\`tickets\` TO '$$DB_USER'@'%';
+          GRANT UPDATE (\`status\`) ON \`$$DB_NAME\`.\`tickets\` TO '$$DB_USER'@'%';"
+        echo "Runtime database user ready"
+    environment:
+      MYSQL_PWD: ${DB_ROOT_PASSWORD:-local-only-root-password}
+      DB_NAME: ${DB_NAME:-service_tickets}
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:-tickets_app}
+      DB_USER: ${DB_USER:-tickets_runtime}
+      DB_PASSWORD: ${DB_PASSWORD:-local-only-runtime-password}
+    # Only the mysql client runs here; tmpfs stops the image's VOLUME from leaving an anonymous volume each run.
+    tmpfs:
+      - /var/lib/mysql
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+      target: runtime
+    environment:
+      PORT: "3000"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-service_tickets}
+      DB_USER: ${DB_USER:-tickets_runtime}
+      DB_PASSWORD: ${DB_PASSWORD:-local-only-runtime-password}
+      API_DOCS_ENABLED: "true"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      target: runtime
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql-data:

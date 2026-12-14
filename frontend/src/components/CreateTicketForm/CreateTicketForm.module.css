@@ -1,0 +1,59 @@
+.panel {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.heading {
+  margin: 0 0 12px;
+  font-size: 1.125rem;
+}
+
+.field {
+  margin-bottom: 14px;
+}
+
+.label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.input {
+  composes: control from '../shared.module.css';
+}
+
+.textarea {
+  composes: control from '../shared.module.css';
+  resize: vertical;
+}
+
+.error {
+  composes: fieldError from '../shared.module.css';
+}
+
+.feedback:empty {
+  display: none;
+}
+
+.feedback {
+  margin-bottom: 12px;
+}
+
+.alert {
+  composes: alert from '../shared.module.css';
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #e6f4ef;
+  color: var(--color-primary-hover);
+}
+
+.submit {
+  composes: primaryButton from '../shared.module.css';
+  width: 100%;
+}

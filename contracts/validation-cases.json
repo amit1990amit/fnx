@@ -1,0 +1,23 @@
+{
+  "description": "Ticket creation cases shared by the browser validator tests and the API integration tests. A value may be a string or {\"repeat\": text, \"times\": n, \"pad\": text} which expands to pad + text*n + pad.",
+  "cases": [
+    { "name": "title 3 characters", "title": "abc", "valid": true },
+    { "name": "title 2 characters", "title": "ab", "valid": false, "invalidFields": ["title"] },
+    { "name": "padded title trims to 3", "title": "   abc   ", "valid": true, "storedTitle": "abc" },
+    { "name": "padded title trims to 2", "title": "  ab  ", "valid": false, "invalidFields": ["title"] },
+    { "name": "title 100 Hebrew characters", "title": { "repeat": "א", "times": 100 }, "valid": true },
+    { "name": "title 101 Hebrew characters", "title": { "repeat": "א", "times": 101 }, "valid": false, "invalidFields": ["title"] },
+    { "name": "title 100 characters with padding", "title": { "repeat": "ב", "times": 100, "pad": "  " }, "valid": true },
+    { "name": "title 100 emoji code points", "title": { "repeat": "😀", "times": 100 }, "valid": true },
+    { "name": "title 101 emoji code points", "title": { "repeat": "😀", "times": 101 }, "valid": false, "invalidFields": ["title"] },
+    { "name": "empty title", "title": "", "valid": false, "invalidFields": ["title"] },
+    { "name": "blank title", "title": "    ", "valid": false, "invalidFields": ["title"] },
+    { "name": "empty description", "title": "abc", "description": "", "valid": true, "storedDescription": null },
+    { "name": "blank description", "title": "abc", "description": "   ", "valid": true, "storedDescription": null },
+    { "name": "description 2000 characters", "title": "abc", "description": { "repeat": "ת", "times": 2000 }, "valid": true },
+    { "name": "description 2001 characters", "title": "abc", "description": { "repeat": "ת", "times": 2001 }, "valid": false, "invalidFields": ["description"] },
+    { "name": "description 2000 emoji code points", "title": "abc", "description": { "repeat": "😀", "times": 2000 }, "valid": true },
+    { "name": "description 2001 spaces", "title": "abc", "description": { "repeat": " ", "times": 2001 }, "valid": false, "invalidFields": ["description"] },
+    { "name": "both fields invalid", "title": "a", "description": { "repeat": "x", "times": 2001 }, "valid": false, "invalidFields": ["title", "description"] }
+  ]
+}

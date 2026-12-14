@@ -98,6 +98,8 @@ docker compose -f compose.e2e.yaml run --rm --build playwright
 docker compose -f compose.e2e.yaml down
 ```
 
+תוצאות הריצה האחרונה של כל הבדיקות, כולל בדיקת smoke ושמירת נתונים אחרי `down`/`up`: [docs/verification.md](docs/verification.md).
+
 | רמה | מה נבדק |
 | --- | --- |
 | Unit (backend) | גבולות כותרת 2/3/100/101 אחרי trim, כותרת ריקה, תיאור חסר, 2000/2001, emoji, סטטוסים, עמודים ו־offset, ‏service עם repository מזויף (קלט לא תקין לא מגיע לשמירה) |

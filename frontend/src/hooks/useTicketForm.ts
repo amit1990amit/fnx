@@ -1,19 +1,18 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { ApiError, isUncertainFailure } from '../api/httpClient';
+import { ApiError } from '../classes/ApiError';
+import { isUncertainFailure } from '../functions/apiErrors';
 import { ApiErrorKind } from '../enums/ApiErrorKind';
 import type { Ticket } from '../interfaces/Ticket';
-import type { TicketFormErrors, TicketFormField, TicketFormValues } from '../types/ticketForm';
+import type { FieldElement, TicketFormErrors, TicketFormField, TicketFormValues } from '../types/ticketForm';
 import { FIELD_VALIDATORS, TICKET_FORM_FIELDS, validateTicketForm } from '../validation/ticketForm';
 import { useCreateTicket } from './useTickets';
-import { TEXTS } from '../texts';
+import { TEXTS } from '../lang/heb';
 
 const CREATE_FAILED = TEXTS.createForm.failed;
 const CREATE_UNCERTAIN = TEXTS.createForm.uncertain;
 const CREATED = TEXTS.createForm.created;
 
 const INITIAL_FORM_VALUES: TicketFormValues = { title: '', description: '' };
-
-type FieldElement = HTMLInputElement | HTMLTextAreaElement;
 
 /**
  * State and rules of the creation form: validation on blur and submit, revalidation of invalid

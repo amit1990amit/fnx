@@ -1,24 +1,9 @@
 /** The single fetch wrapper: sends JSON, enforces a timeout and turns every failure into an ApiError with safe Hebrew text. */
 import { ApiErrorKind } from '../enums/ApiErrorKind';
 import type { RequestOptions } from '../interfaces/RequestOptions';
-import type { FieldErrors } from '../types/http';
-import { TEXTS } from '../texts';
-
-const MAX_SERVER_TEXT = 300;
-
-/** A classified request failure. `message` is always safe Hebrew text, never raw server output. */
-export class ApiError extends Error {
-  constructor(
-    public readonly kind: ApiErrorKind,
-    message: string,
-    public readonly status: number | null = null,
-    public readonly code: string | null = null,
-    public readonly fieldErrors: FieldErrors = {},
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
+import { ApiError } from '../classes/ApiError';
+import { invalidResponse, isAbortError, toHttpError } from '../functions/apiErrors';
+import { TEXTS } from '../lang/heb';
 
 export const FALLBACK_MESSAGES = TEXTS.httpErrors;
 
@@ -26,44 +11,6 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 
 const ACCEPT_JSON = { Accept: 'application/json' } as const;
 const SEND_JSON = { ...ACCEPT_JSON, 'Content-Type': 'application/json' } as const;
-
-function isSafeText(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '' && value.length <= MAX_SERVER_TEXT && !/[<>]/.test(value);
-}
-
-function safeFieldErrors(raw: unknown): FieldErrors {
-  const fieldErrors: FieldErrors = {};
-  if (typeof raw === 'object' && raw !== null) {
-    for (const [field, text] of Object.entries(raw)) {
-      if (isSafeText(text)) fieldErrors[field] = text;
-    }
-  }
-  return fieldErrors;
-}
-
-/** Accepts only the documented {code, message, fieldErrors?} shape; anything else gets a Hebrew fallback. */
-function toHttpError(status: number, data: unknown): ApiError {
-  if (typeof data === 'object' && data !== null) {
-    const body = data as { code?: unknown; message?: unknown; fieldErrors?: unknown };
-    if (typeof body.code === 'string' && isSafeText(body.message)) {
-      return new ApiError(ApiErrorKind.Http, body.message, status, body.code, safeFieldErrors(body.fieldErrors));
-    }
-  }
-  return new ApiError(ApiErrorKind.Http, FALLBACK_MESSAGES.http, status);
-}
-
-function invalidResponse(status: number): ApiError {
-  return new ApiError(ApiErrorKind.InvalidResponse, FALLBACK_MESSAGES.invalidResponse, status);
-}
-
-export function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
-}
-
-/** True when a write may or may not have reached the server, because no response arrived. */
-export function isUncertainFailure(error: unknown): boolean {
-  return error instanceof ApiError && (error.kind === ApiErrorKind.Network || error.kind === ApiErrorKind.Timeout);
-}
 
 /**
  * The single fetch wrapper. Caller aborts (superseded requests) propagate as AbortError so
@@ -120,9 +67,4 @@ export async function requestJson<T>(path: string, options: RequestOptions<T>): 
     clearTimeout(timer);
     options.signal?.removeEventListener('abort', forwardAbort);
   }
-}
-
-/** Safe Hebrew text for any thrown value. */
-export function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback;
 }

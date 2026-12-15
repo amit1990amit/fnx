@@ -1,60 +1,7 @@
-export interface DatabaseConfig {
-  host: string;
-  port: number;
-  database: string;
-  username: string;
-  password: string;
-}
-
-export interface AppConfig {
-  port: number;
-  database: DatabaseConfig;
-  docsEnabled: boolean;
-  seedDemoData: boolean;
-}
-
-export class ConfigError extends Error {
-  constructor(problems: string[]) {
-    super(`Invalid configuration:\n- ${problems.join('\n- ')}`);
-    this.name = 'ConfigError';
-  }
-}
-
-type Env = Record<string, string | undefined>;
-
-function readPort(env: Env, key: string, fallback: number | undefined, problems: string[]): number {
-  const raw = env[key];
-  if (raw === undefined || raw === '') {
-    if (fallback === undefined) {
-      problems.push(`${key} is required`);
-      return 0;
-    }
-    return fallback;
-  }
-  const value = Number(raw);
-  if (!/^\d+$/.test(raw) || value < 1 || value > 65535) {
-    problems.push(`${key} must be a port number between 1 and 65535`);
-  }
-  return value;
-}
-
-function readRequired(env: Env, key: string, problems: string[]): string {
-  const value = env[key];
-  if (value === undefined || value.trim() === '') {
-    problems.push(`${key} is required`);
-    return '';
-  }
-  return value;
-}
-
-function readBoolean(env: Env, key: string, fallback: boolean, problems: string[]): boolean {
-  const raw = env[key];
-  if (raw === undefined || raw === '') return fallback;
-  if (raw === 'true') return true;
-  if (raw === 'false') return false;
-  problems.push(`${key} must be "true" or "false"`);
-  return fallback;
-}
+import type { AppConfig } from '../../interfaces/AppConfig';
+import type { Env } from '../../types/env';
+import { ConfigError } from '../../classes/ConfigError';
+import { readBoolean, readPort, readRequired } from '../../functions/env';
 
 /** Reads and validates all settings once at startup. Values are never logged. */
 export function loadConfig(env: Env = process.env): AppConfig {
@@ -75,13 +22,4 @@ export function loadConfig(env: Env = process.env): AppConfig {
     throw new ConfigError(problems);
   }
   return config;
-}
-
-/** Log fields for a startup failure: names and codes only, never credentials or connection strings. */
-export function describeStartupError(error: unknown): Record<string, unknown> {
-  return {
-    errorName: error instanceof Error ? error.name : typeof error,
-    errorCode: (error as { code?: unknown } | null)?.code ?? null,
-    detail: error instanceof ConfigError ? error.message : undefined,
-  };
 }

@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
+import type { LogWriter } from '../../../types/logging';
 import { getRequestId } from './requestId';
-
-export type LogWriter = (entry: Record<string, unknown>) => void;
 
 export const jsonLogWriter: LogWriter = (entry) => {
   process.stdout.write(`${JSON.stringify({ time: new Date().toISOString(), ...entry })}\n`);

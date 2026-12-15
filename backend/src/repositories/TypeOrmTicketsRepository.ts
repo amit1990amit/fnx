@@ -3,26 +3,11 @@ import type { NewTicket, Ticket, TicketSearchCriteria } from '../models/Ticket';
 import { DEFAULT_TICKET_STATUS, type TicketStatus } from '../models/TicketStatus';
 import type { TicketsRepository } from './TicketsRepository';
 import { TicketEntity } from '../entities/TicketEntity';
-
-const LIKE_ESCAPE = '!';
+import { escapeLikePattern, LIKE_ESCAPE } from '../functions/likePattern';
+import { toTicket } from '../functions/ticketMapping';
 
 /** MySQL aborts a list query (rows and count) that runs longer than this, instead of letting it hold a connection. */
 export const LIST_QUERY_MAX_EXECUTION_MS = 5_000;
-
-/** Escapes LIKE wildcards so the search text is matched literally. Backslash is literal because '!' is the escape character. */
-export function escapeLikePattern(value: string): string {
-  return value.replace(/[!%_]/g, (char) => `${LIKE_ESCAPE}${char}`);
-}
-
-function toTicket(entity: TicketEntity): Ticket {
-  return {
-    id: entity.id,
-    title: entity.title,
-    description: entity.description,
-    status: entity.status,
-    createdAt: entity.createdAt,
-  };
-}
 
 export class TypeOrmTicketsRepository implements TicketsRepository {
   constructor(private readonly dataSource: DataSource) {}

@@ -1,11 +1,7 @@
-import type { Ticket } from '../../interfaces/Ticket';
-import { displayDescription, formatDate } from '../../format';
+import { displayDescription, formatDate } from '../../functions/format';
 import { StatusSelect } from '../StatusSelect/StatusSelect';
 import styles from './TicketTable.module.css';
-
-interface TicketTableItemProps {
-  ticket: Ticket;
-}
+import type { TicketTableItemProps } from '../../interfaces/TicketTableItemProps';
 
 /** One ticket row: id, title with its description, creation date and status selector. */
 export function TicketTableItem({ ticket }: TicketTableItemProps) {

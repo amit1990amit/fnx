@@ -1,17 +1,13 @@
 import { useId } from 'react';
-import { errorMessage } from '../../api/httpClient';
+import { errorMessage } from '../../functions/apiErrors';
 import { TICKET_STATUSES, type TicketStatus } from '../../enums/TicketStatus';
 import { STATUS_LABELS } from '../../format';
 import { useUpdateTicketStatus } from '../../hooks/useTickets';
 import styles from './StatusSelect.module.css';
-import { TEXTS } from '../../texts';
+import { TEXTS } from '../../lang/heb';
+import type { StatusSelectProps } from '../../interfaces/StatusSelectProps';
 
 const UPDATE_FAILED = TEXTS.status.updateFailed;
-
-interface StatusSelectProps {
-  ticketId: number;
-  status: TicketStatus;
-}
 
 /**
  * Sends the PATCH immediately on selection. Each row owns its mutation, so pending state and

@@ -1,15 +1,11 @@
-import type { IocContainer, ServiceIdentifier } from '@tsoa/runtime';
+import type { IocContainer } from '@tsoa/runtime';
 import type { DataSource } from 'typeorm';
 import { TicketsController } from '../../controllers/TicketsController';
 import { TypeOrmTicketsRepository } from '../../repositories/TypeOrmTicketsRepository';
-import type { TicketsRepository } from '../../repositories/TicketsRepository';
 import { TicketsService } from '../../services/TicketsService';
-
-export interface AppDependencies {
-  ticketsRepository: TicketsRepository;
-}
-
-type ControllerFactory = () => object;
+import type { AppDependencies } from '../../interfaces/AppDependencies';
+import type { ControllerFactory } from '../../types/di';
+import { ControllerContainer } from '../../classes/ControllerContainer';
 
 let registrations: ReadonlyMap<unknown, ControllerFactory> | null = null;
 
@@ -29,20 +25,4 @@ export function configureContainer(dependencies: AppDependencies): void {
   ]);
 }
 
-class ControllerContainer implements IocContainer {
-  get<T>(controller: ServiceIdentifier<T>): T;
-  get<T>(controller: ServiceIdentifier<T>): Promise<T>;
-  get<T>(controller: ServiceIdentifier<T>): T {
-    if (registrations === null) {
-      throw new Error('IoC container used before configureContainer() was called');
-    }
-    const factory = registrations.get(controller);
-    if (!factory) {
-      const name = typeof controller === 'function' ? controller.name : String(controller);
-      throw new Error(`No IoC registration for "${name}"`);
-    }
-    return factory() as T;
-  }
-}
-
-export const iocContainer: IocContainer = new ControllerContainer();
+export const iocContainer: IocContainer = new ControllerContainer(() => registrations);

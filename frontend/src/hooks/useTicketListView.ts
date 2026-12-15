@@ -1,18 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { TicketPage } from '../interfaces/Ticket';
+import { countPages, sameQuery } from '../functions/ticketList';
 import type { SearchFilters, TicketListQuery } from '../interfaces/TicketListQuery';
 import { useTicketList } from './useTickets';
 
 const INITIAL_QUERY: TicketListQuery = { search: '', status: null, page: 1 };
-
-/** Pages for the filtered total, minimum one for display. The page size comes from the server's response. */
-function countPages({ total, pageSize }: TicketPage): number {
-  return Math.max(1, Math.ceil(total / pageSize));
-}
-
-function sameQuery(a: TicketListQuery, b: TicketListQuery): boolean {
-  return a.search === b.search && a.status === b.status && a.page === b.page;
-}
 
 /**
  * State of the list screen: the applied query (separate from the search drafts), paging, the

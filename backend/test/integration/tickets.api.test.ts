@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { seedDemoData } from '../../src/infrastructure/database/seed/seedDemoData';
 import { configureContainer, createDependencies } from '../../src/infrastructure/di/ioc';
 import { createApp } from '../../src/infrastructure/http/app';
-import type { LogWriter } from '../../src/infrastructure/http/middleware/requestLogger';
+import type { LogWriter } from '../../src/types/logging';
 import type { TicketsRepository } from '../../src/repositories/TicketsRepository';
 import { countTickets, openTestDatabase, resetTables } from './testDatabase';
 import { expandValue, loadValidationCases } from './validationContract';

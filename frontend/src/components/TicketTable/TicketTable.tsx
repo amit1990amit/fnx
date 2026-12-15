@@ -1,12 +1,8 @@
-import type { Ticket } from '../../interfaces/Ticket';
 import styles from './TicketTable.module.css';
 import { TicketTableHeader } from './TicketTableHeader';
 import { TicketTableItem } from './TicketTableItem';
-import { TEXTS } from '../../texts';
-
-interface TicketTableProps {
-  tickets: Ticket[];
-}
+import { TEXTS } from '../../lang/heb';
+import type { TicketTableProps } from '../../interfaces/TicketTableProps';
 
 export function TicketTable({ tickets }: TicketTableProps) {
   return (

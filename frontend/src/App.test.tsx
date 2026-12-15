@@ -256,6 +256,30 @@ describe('App: creating tickets', () => {
     expect(api.listBodies().at(-1)).toEqual({ page: 1 });
   });
 
+  it('shows loading instead of a cached first page that predates the new ticket', async () => {
+    const api = new FakeApi(seed(3));
+    const { user, searchInput } = setup(api);
+    await waitFor(() => expect(rowTitles()).toHaveLength(3));
+    await user.type(searchInput(), 'פנייה 2{Enter}');
+    await waitFor(() => expect(rowTitles()).toEqual(['פנייה 2']));
+    const gate = deferred();
+    server.use(
+      http.post(SEARCH_PATH, async ({ request }) => {
+        if ((await readBody<ListBody>(request)).search === undefined) await gate.promise;
+        return undefined;
+      }),
+    );
+
+    await user.type(screen.getByLabelText('כותרת'), 'פנייה טרייה');
+    await user.click(screen.getByRole('button', { name: 'צור פנייה' }));
+
+    expect(await screen.findByText('טוען פניות…')).toBeInTheDocument();
+    expect(rowTitles()).toEqual([]);
+    gate.resolve();
+    await waitFor(() => expect(rowTitles()[0]).toBe('פנייה טרייה'));
+    expect(rowTitles()).toHaveLength(4);
+  });
+
   it('refetches when created while already on the unfiltered first page', async () => {
     const api = new FakeApi(seed(3));
     const { user } = setup(api);

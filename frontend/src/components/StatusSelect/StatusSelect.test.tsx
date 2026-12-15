@@ -21,7 +21,9 @@ describe('StatusSelect', () => {
     const user = userEvent.setup();
     const { client } = renderWithClient(<StatusSelect ticketId={7} status="open" />);
     const listKey = ticketKeys.list({ search: '', status: null, page: 1 });
+    const openListKey = ticketKeys.list({ search: '', status: 'open', page: 1 });
     client.setQueryData<TicketPage>(listKey, { items: [makeTicket(6), makeTicket(7)], page: 1, pageSize: 10, total: 2 });
+    client.setQueryData<TicketPage>(openListKey, { items: [makeTicket(6), makeTicket(7)], page: 1, pageSize: 10, total: 2 });
     const select = screen.getByRole('combobox', { name: 'סטטוס פנייה 7' });
 
     await user.selectOptions(select, 'סגורה');
@@ -34,6 +36,9 @@ describe('StatusSelect', () => {
     // The saved ticket replaces its row in the cached list, which is then marked for refetch.
     expect(client.getQueryData<TicketPage>(listKey)!.items.map((ticket) => ticket.status)).toEqual(['open', 'closed']);
     expect(client.getQueryState(listKey)!.isInvalidated).toBe(true);
+    // The open-only list the ticket left is not patched with a closed row; it is only marked for refetch.
+    expect(client.getQueryData<TicketPage>(openListKey)!.items.map((ticket) => ticket.status)).toEqual(['open', 'open']);
+    expect(client.getQueryState(openListKey)!.isInvalidated).toBe(true);
   });
 
   it('restores the previous value and shows an inline error on failure', async () => {

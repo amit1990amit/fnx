@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type Query } from '@tanstack/react-query';
 import { createTicket, fetchTickets, updateTicketStatus } from '../api/tickets';
 import type { CreateTicketRequest, Ticket, TicketPage, UpdateTicketStatusRequest } from '../interfaces/Ticket';
 import type { TicketListQuery } from '../interfaces/TicketListQuery';
@@ -42,7 +42,15 @@ export function useUpdateTicketStatus() {
     mutationFn: ({ id, status }: UpdateTicketStatusRequest) => updateTicketStatus(id, status),
     retry: false,
     onSuccess: (saved: Ticket) => {
-      queryClient.setQueriesData<TicketPage>({ queryKey: ticketKeys.all }, (page) =>
+      // Patched: the list on screen, so its row shows the committed status until the refetch (which removes it if it
+      // left the filter, and keeps it truthful if that refetch fails), and cached lists the ticket still matches.
+      // Not patched: a cached status-filtered list it has left, which would otherwise show e.g. a closed row inside
+      // "open" when shown again; it refetches then.
+      const shouldPatch = (query: Query) => {
+        const listStatus = query.queryKey[3];
+        return query.isActive() || listStatus === null || listStatus === saved.status;
+      };
+      queryClient.setQueriesData<TicketPage>({ queryKey: ticketKeys.all, predicate: shouldPatch }, (page) =>
         page && { ...page, items: page.items.map((ticket) => (ticket.id === saved.id ? saved : ticket)) },
       );
       // Not awaited: the selector is released when the write settles, not when the refresh does.

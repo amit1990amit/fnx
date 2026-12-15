@@ -99,6 +99,31 @@ describe('App: loading and listing', () => {
     const urls = api.requestsTo('GET').map((request) => request.url.search);
     expect(urls).toEqual(['', '']);
   });
+
+  it('shows loading instead of the old error while a retry runs', async () => {
+    const api = new FakeApi(seed(3)).install();
+    const retryGate = deferred();
+    let reads = 0;
+    server.use(
+      http.get('/api/tickets', async () => {
+        reads += 1;
+        if (reads === 1) return jsonError(503, { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בשרת' });
+        await retryGate.promise;
+        return undefined;
+      }),
+    );
+    renderWithClient(<App />);
+    const alert = await screen.findByRole('alert');
+
+    await userEvent.click(within(alert).getByRole('button', { name: 'נסה שוב' }));
+    expect(await screen.findByText('טוען פניות…')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'נסה שוב' })).toBeNull();
+
+    retryGate.resolve();
+    await waitFor(() => expect(rowTitles()).toHaveLength(3));
+    expect(api.tickets).toHaveLength(3);
+  });
 });
 
 describe('App: search, filter and paging', () => {
@@ -398,6 +423,50 @@ describe('App: status changes', () => {
 
     write.resolve();
     await waitFor(() => expect(api.requestsTo('GET').length).toBeGreaterThan(readsBefore));
+  });
+
+  it('hides the refresh error and keeps the rows while its retry runs', async () => {
+    const api = new FakeApi(seed(2));
+    const { user } = setup(api);
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+    const retryGate = deferred();
+    let reads = 0;
+    server.use(
+      http.get('/api/tickets', async () => {
+        reads += 1;
+        if (reads === 1) return HttpResponse.error();
+        await retryGate.promise;
+        return undefined;
+      }),
+    );
+    await user.selectOptions(screen.getByRole('combobox', { name: 'סטטוס פנייה 2' }), 'סגורה');
+    const alert = await screen.findByRole('alert');
+
+    await user.click(within(alert).getByRole('button', { name: 'נסה שוב' }));
+    // The retry is visibly running: the stale error and its button are gone, the rows stay.
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'נסה שוב' })).toBeNull();
+    expect(rowTitles()).toHaveLength(2);
+
+    retryGate.resolve();
+    await waitFor(() => expect(reads).toBe(2));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the committed status on a row that left the filter when the refresh fails', async () => {
+    const api = new FakeApi(seed(2));
+    const { user, statusFilter, searchButton } = setup(api);
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+    await user.selectOptions(statusFilter(), 'פתוחה');
+    await user.click(searchButton());
+    await waitFor(() => expect(api.requestsTo('GET')).toHaveLength(2));
+    server.use(http.get('/api/tickets', () => HttpResponse.error()));
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'סטטוס פנייה 2' }), 'סגורה');
+    await screen.findByRole('alert');
+    // The server holds closed; the row must not fall back to the old open value next to the refresh error.
+    expect(api.tickets.find((ticket) => ticket.id === 2)!.status).toBe('closed');
+    expect(screen.getByRole('combobox', { name: 'סטטוס פנייה 2' })).toHaveDisplayValue('סגורה');
   });
 
   it('distinguishes a committed write from a failed refresh, and retries only the read', async () => {

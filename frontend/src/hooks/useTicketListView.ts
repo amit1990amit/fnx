@@ -60,7 +60,9 @@ export function useTicketListView() {
     totalPages,
     tickets: current?.items,
     loading,
-    error: list.isError ? list.error : null,
+    // Hidden while a refetch runs (e.g. after "נסה שוב"), so a retry is visibly in progress. Without data TanStack
+    // Query already returns to pending (loading); with data the rows stay and only the stale error goes.
+    error: list.isError && !list.isFetching ? list.error : null,
     retry: () => void list.refetch(),
     search: (filters: SearchFilters) => applyQuery({ ...filters, page: 1 }),
     previousPage: () => applyQuery({ ...applied, page: applied.page - 1 }),

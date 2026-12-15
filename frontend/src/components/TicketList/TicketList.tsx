@@ -33,7 +33,7 @@ export function TicketList({
   const isLoading = !hasError && loading;
   const isEmpty = !hasError && !loading && tickets?.length === 0;
   // Not gated on the error: after a committed write whose refresh failed, the rows stay next to the error.
-  const hasTickets = tickets !== undefined && tickets.length > 0;
+  const hasTickets = !loading && tickets !== undefined && tickets.length > 0;
 
   return (
     <section className={styles.listPanel} aria-label={TEXTS.list.label}>

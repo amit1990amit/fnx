@@ -12,9 +12,9 @@ Use flat folders directly under `backend/src/`. Do not add a `modules/` or per-f
 
 | Folder | Files and ownership |
 | --- | --- |
-| controllers/ | TicketsController.ts declares the three tsoa operations, HTTP codes and response types. Delegate to the injected service and map results to explicit response fields there; no separate mapper layer. |
+| controllers/ | TicketsController.ts declares the three tsoa operations, HTTP codes and response types. Every request parameter arrives as a JSON body DTO. Copy the accepted DTO fields into a model class from models/ with `new` and pass only that model to the injected service; never pass a DTO to the service and declare no standalone mapping functions. Map results to explicit response fields there; no separate mapper layer. |
 | dto/ | CreateTicketDto.ts, ListTicketsQueryDto.ts, UpdateTicketStatusDto.ts, TicketResponseDto.ts, TicketPageDto.ts and ApiErrorDto.ts. One public transport shape per file. |
-| models/ | Ticket.ts and TicketStatus.ts define application data independent of HTTP and TypeORM. |
+| models/ | Ticket.ts and TicketStatus.ts define application data independent of HTTP and TypeORM. CreateTicketModel.ts, ListTicketsModel.ts and UpdateTicketStatusModel.ts are the input model classes the controller builds and the service receives, one class per file. |
 | services/ | TicketsService.ts owns creation rules, listing and status changes. No Express request, HTTP codes or database client. |
 | repositories/ | TicketsRepository.ts defines the persistence interface using application types only. TypeOrmTicketsRepository.ts implements it and owns ticket queries, database mapping and transactions. |
 | entities/ | TicketEntity.ts defines the TypeORM table mapping. Keep entity decorators out of DTOs and domain models. |
@@ -41,11 +41,11 @@ Use a small typed composition root. Configure `routes.iocModule` in backend/tsoa
 
 - Create one TypeORM DataSource per process. Inject it into TypeOrmTicketsRepository. Use getRepository(TicketEntity) for ordinary queries and only the provided transactional manager inside transaction callbacks. Inject that repository through the TicketsRepository interface into TicketsService. Inject TicketsService into TicketsController. Create a fresh controller per request because response headers and status can be mutable. Stateless services and repositories can be reused.
 - Declare constructor dependencies as private readonly parameters. Never instantiate the service inside a controller or a concrete repository inside a service. Only the composition root resolves dependencies. Keep request data in method arguments.
-- Unit-test TicketsService with a fake TicketsRepository, without Express, the container or MySQL. Verify invalid input never reaches persistence. Test the real container through HTTP and check that a 201 response cannot affect a later GET.
+- Unit-test TicketsService with a fake TicketsRepository, without Express, the container or MySQL. Verify invalid input never reaches persistence. Test the real container through HTTP and check that a 201 response cannot affect a later list request.
 
 ### tsoa and Swagger
 
-- Set `routes.middleware` to `express`, select OpenAPI 3 and enable `noImplicitAdditionalProperties: "throw-on-extras"`. Use tsoa decorators and typed DTOs as the source for validation, routes and API documentation. Document allowed statuses, input constraints, examples and errors. Explicitly check raw query keys and duplicates where generated validation is insufficient.
+- Set `routes.middleware` to `express`, select OpenAPI 3 and enable `noImplicitAdditionalProperties: "throw-on-extras"`. Use tsoa decorators and typed DTOs as the source for validation, routes and API documentation. Document allowed statuses, input constraints, examples and errors. Set `routes.bodyCoercion` to false so JSON types are enforced as sent.
 - Run `tsoa spec-and-routes` before compilation and integration tests. Regenerate on controller or DTO changes. Register generated routes on the Express router exactly once. Ensure /api appears once in effective URLs. Do not handwrite parallel ticket routes.
 - Use Express JSON body parsing before generated routes. Route every failure to one Express error middleware registered last. Map tsoa ValidateError to sanitized 400 field errors. Preserve application 404s and handle malformed JSON safely.
 - Serve the generated spec at /api/openapi.json and Swagger UI at /api/docs/ using local swagger-ui-dist assets through Express. Include both in the runtime image. Verify through the web proxy that the UI loads, all three operations match the HTTP contract and Try it out works. Restrict docs to the local demo. Include links in README.
@@ -85,7 +85,7 @@ Build one Hebrew service-ticket screen. The supplied assignment governs behavior
 
 ### HTTP and persistence
 
-Use JSON under /api. Return only the five public fields. Example response for a single ticket
+Use JSON under /api. Send every request parameter in a JSON body: no GET operations and no path or query parameters. Return only the five public fields. Example response for a single ticket
 
 ```json
 {"id":104,"title":"חשבונית חסרה","description":null,"status":"open","created_at":"2026-11-16T10:00:00.000Z"}
@@ -93,12 +93,12 @@ Use JSON under /api. Return only the five public fields. Example response for a 
 
 | Method and path | Accepted input | Success |
 | --- | --- | --- |
-| GET /api/tickets | Optional page (default 1), search and status | 200 with {items, page, pageSize, total} |
+| POST /api/tickets/search | JSON body with optional page (default 1), search and status | 200 with {items, page, pageSize, total} |
 | POST /api/tickets | Required title and optional description string | 201 with saved ticket |
-| PATCH /api/tickets/:id/status | Only status | 200 with updated ticket |
+| PATCH /api/tickets/status | JSON body with only id and status | 200 with updated ticket |
 
 - Use a positive auto-increment integer ID, VARCHAR(100) title, nullable TEXT description, constrained status defaulting to open, and a server-generated UTC creation timestamp with millisecond precision. Use utf8mb4. Add an index on (created_at, id). Keep creation time immutable.
-- Validate at runtime. Reject unknown properties, repeated scalar query keys, invalid types, unsupported statuses and nonpositive or unsafe integer IDs/pages. Bound offsets safely. Map errors to {code, message, fieldErrors?}. Return 400 for invalid input, 404 for a missing update target and a generic 5xx for unexpected failures.
+- Validate at runtime. Reject unknown properties, invalid types, unsupported statuses and nonpositive or unsafe integer IDs/pages. Bound offsets safely. Map errors to {code, message, fieldErrors?}. Return 400 for invalid input, 404 for a missing update target and a generic 5xx for unexpected failures.
 - Trim title before checking 3–100 Unicode code points. Check raw description up to 2,000 code points, normalize missing or whitespace-only descriptions to null. Mirror these rules in the browser and show errors beside fields, including server validation failures.
 - Filter on the server before paging. Match a literal Hebrew substring in title only. Treat %, _ and backslash literally. Combine with status using AND. Empty search and omitted status impose no restriction. Apply identical predicates to count and rows. ORDER BY created_at DESC, id DESC. Fixed LIMIT 10. Return an empty array for an out-of-range page so the UI can recover.
 
@@ -110,9 +110,9 @@ Validate every operation before sending it and again on the server, including di
 | --- | --- | --- |
 | Title | Trim, count Unicode code points and require 3–100. | Require a string, trim before length checks and persist the trimmed value. Avoid generated raw-length constraints that reject valid padded titles. |
 | Description | Allow empty, check raw length up to 2,000 code points. | Accept omission or a string only. Check length before blank normalization. Reject explicit null in requests. |
-| Search and filter | Allow empty search and omit the all-statuses option. Allow short partial searches. | Require scalar strings when supplied. Allow only the three status values. Never apply title creation limits to search. |
-| Page and ticket ID | Only send positive safe integers. Disable impossible navigation. | Check raw decimal syntax before conversion, then integer range and offset safety. Reject duplicate keys. |
-| Status change | Only send the selected allowed status. | Require exactly one body field named status with a valid enum value. Reject attempts to change other fields. |
+| Search and filter | Allow empty search and omit the all-statuses option. Allow short partial searches. | Require JSON strings when supplied. Allow only the three status values. Never apply title creation limits to search. |
+| Page and ticket ID | Only send positive safe integers. Disable impossible navigation. | Require JSON integers (no numeric text), then integer range and offset safety. |
+| Status change | Only send the ticket id and the selected allowed status. | Require exactly the body fields id and status, with a valid id and enum value. Reject attempts to change other fields. |
 
 Use Array.from(value).length consistently for code points. Avoid relying on HTML maxlength alone. Validate on blur and submit, then revalidate previously invalid fields on edit. Block invalid requests, display all relevant Hebrew messages, set aria-invalid and focus the first invalid field on submit. Clear only corrected errors. Keep unrelated fields and draft text intact.
 
@@ -179,7 +179,7 @@ Write tests alongside each feature. Provide reproducible commands for lint, type
 | React | Vitest, Testing Library, user-event and MSW. Test Enter and click, draft vs applied values, reverse response order, retry, empty state with usable form, duplicate submit prevention, failure preserving input, success reset, row rollback and page fallback. |
 | Browser | Playwright against isolated Compose services. Create from a filtered later page and verify reset. Search חשבונית with פתוחה and see only חשבונית חסרה on fresh seed. Close it and verify removal. Use a separate fixture with 11 open rows to verify page 2 falls back to page 1. |
 
-Add regression tests for both validation boundaries. Run identical input cases through browser validators and direct API requests, including padded titles, emoji, blank fields and boundary lengths. Assert invalid UI submissions produce zero requests and invalid API writes leave MySQL unchanged. Test malformed JSON, repeated query keys, extra fields, a forced repository exception with sanitized 500 output, server-only field errors, non-JSON proxy failures, timeouts and successful recovery without duplicate writes.
+Add regression tests for both validation boundaries. Run identical input cases through browser validators and direct API requests, including padded titles, emoji, blank fields and boundary lengths. Assert invalid UI submissions produce zero requests and invalid API writes leave MySQL unchanged. Test malformed JSON, numeric text for integers, extra fields, a forced repository exception with sanitized 500 output, server-only field errors, non-JSON proxy failures, timeouts and successful recovery without duplicate writes.
 
 Run [Fallow](https://www.fallow.tools/docs/analysis/duplication/) as an optional local development review for dead code and duplication after tests. Pin the tool if installed. Review findings manually, especially framework entry points and generated clients. Never auto-delete code or block reviewer startup on this tool.
 

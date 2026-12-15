@@ -1,11 +1,17 @@
 import type { TicketStatus } from '../models/TicketStatus';
 
 /**
- * Query for listing tickets. Each key may appear at most once; unknown keys are rejected.
+ * JSON body for listing tickets. Every field is optional; send {} for page 1 without filters.
+ * Unknown properties are rejected.
+ * @example {
+ *   "page": 1,
+ *   "search": "חשבונית",
+ *   "status": "open"
+ * }
  */
 export interface ListTicketsQueryDto {
   /**
-   * 1-based page number written as plain decimal digits. Defaults to 1. Pages past the end return an empty list.
+   * 1-based page number as a JSON integer. Defaults to 1. Pages past the end return an empty list.
    * @isInt
    * @minimum 1
    * @maximum 1000000

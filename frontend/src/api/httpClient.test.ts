@@ -19,8 +19,8 @@ async function failure(promise: Promise<unknown>): Promise<unknown> {
 
 describe('requestJson', () => {
   it('returns parsed JSON on success', async () => {
-    server.use(http.get('/api/x', () => HttpResponse.json({ ok: true })));
-    await expect(requestJson('/api/x', { parse: parseAny })).resolves.toEqual({ ok: true });
+    server.use(http.post('/api/x', () => HttpResponse.json({ ok: true })));
+    await expect(requestJson('/api/x', { method: 'POST', parse: parseAny })).resolves.toEqual({ ok: true });
   });
 
   it('keeps documented error bodies and safe field errors', async () => {
@@ -39,52 +39,52 @@ describe('requestJson', () => {
   });
 
   it('uses a Hebrew fallback for non-JSON proxy errors and never exposes HTML', async () => {
-    server.use(http.get('/api/x', () => new HttpResponse('<html><body>502 Bad Gateway</body></html>', { status: 502, headers: { 'Content-Type': 'text/html' } })));
-    const error = (await failure(requestJson('/api/x', { parse: parseAny }))) as ApiError;
+    server.use(http.post('/api/x', () => new HttpResponse('<html><body>502 Bad Gateway</body></html>', { status: 502, headers: { 'Content-Type': 'text/html' } })));
+    const error = (await failure(requestJson('/api/x', { method: 'POST', parse: parseAny }))) as ApiError;
     expect(error).toMatchObject({ kind: 'http', status: 502, message: FALLBACK_MESSAGES.http });
   });
 
   it('uses a fallback for unrecognized JSON error bodies', async () => {
-    server.use(http.get('/api/x', () => HttpResponse.json({ error: 'Traceback: secret' }, { status: 500 })));
-    const error = (await failure(requestJson('/api/x', { parse: parseAny }))) as ApiError;
+    server.use(http.post('/api/x', () => HttpResponse.json({ error: 'Traceback: secret' }, { status: 500 })));
+    const error = (await failure(requestJson('/api/x', { method: 'POST', parse: parseAny }))) as ApiError;
     expect(error.message).toBe(FALLBACK_MESSAGES.http);
   });
 
   it('classifies network failures', async () => {
-    server.use(http.get('/api/x', () => HttpResponse.error()));
-    const error = (await failure(requestJson('/api/x', { parse: parseAny }))) as ApiError;
+    server.use(http.post('/api/x', () => HttpResponse.error()));
+    const error = (await failure(requestJson('/api/x', { method: 'POST', parse: parseAny }))) as ApiError;
     expect(error).toMatchObject({ kind: 'network', message: FALLBACK_MESSAGES.network });
   });
 
   it('classifies timeouts', async () => {
     server.use(
-      http.get('/api/x', async () => {
+      http.post('/api/x', async () => {
         await delay(200);
         return HttpResponse.json({});
       }),
     );
-    const error = (await failure(requestJson('/api/x', { parse: parseAny, timeoutMs: 20 }))) as ApiError;
+    const error = (await failure(requestJson('/api/x', { method: 'POST', parse: parseAny, timeoutMs: 20 }))) as ApiError;
     expect(error).toMatchObject({ kind: 'timeout', message: FALLBACK_MESSAGES.timeout });
   });
 
   it('classifies invalid success bodies', async () => {
-    server.use(http.get('/api/html', () => new HttpResponse('<html></html>', { status: 200, headers: { 'Content-Type': 'text/html' } })));
-    server.use(http.get('/api/shape', () => HttpResponse.json(['unexpected'])));
-    expect(await failure(requestJson('/api/html', { parse: parseAny }))).toMatchObject({ kind: 'invalid-response' });
-    expect(await failure(requestJson('/api/shape', { parse: (data) => parseObject(Array.isArray(data) ? null : data) }))).toMatchObject({
+    server.use(http.post('/api/html', () => new HttpResponse('<html></html>', { status: 200, headers: { 'Content-Type': 'text/html' } })));
+    server.use(http.post('/api/shape', () => HttpResponse.json(['unexpected'])));
+    expect(await failure(requestJson('/api/html', { method: 'POST', parse: parseAny }))).toMatchObject({ kind: 'invalid-response' });
+    expect(await failure(requestJson('/api/shape', { method: 'POST', parse: (data) => parseObject(Array.isArray(data) ? null : data) }))).toMatchObject({
       kind: 'invalid-response',
     });
   });
 
   it('propagates caller aborts as AbortError instead of an ApiError', async () => {
     server.use(
-      http.get('/api/x', async () => {
+      http.post('/api/x', async () => {
         await delay(200);
         return HttpResponse.json({});
       }),
     );
     const controller = new AbortController();
-    const pending = requestJson('/api/x', { parse: parseAny, signal: controller.signal });
+    const pending = requestJson('/api/x', { method: 'POST', parse: parseAny, signal: controller.signal });
     controller.abort();
     const error = await failure(pending);
     expect(error).not.toBeInstanceOf(ApiError);

@@ -16,18 +16,6 @@ export interface NewTicket {
   description: string | null;
 }
 
-/** Raw creation input as received from a transport. Values are checked at runtime. */
-export interface CreateTicketInput {
-  title: unknown;
-  description?: unknown;
-}
-
-export interface ListTicketsInput {
-  page?: unknown;
-  search?: unknown;
-  status?: unknown;
-}
-
 export interface TicketSearchCriteria {
   search: string | null;
   status: TicketStatus | null;

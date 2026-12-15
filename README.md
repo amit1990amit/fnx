@@ -55,7 +55,9 @@ e2e/tests/              תרחישי Playwright
 
 ## החלטות תכנון
 
-- **חוזה אחד ל־API.** ה־DTOs וה־controller של tsoa הם מקור האמת לנתיבים, לאימות הבסיסי ולתיעוד ב־Swagger. כללים שהאימות הגנרי לא מכסה (כותרת שנחתכת לפני בדיקת אורך, ספירת code points, מפתחות query כפולים, תחביר מספרי) נבדקים ב־`validation/TicketValidation.ts`, שה־service קורא לה.
+- **חוזה אחד ל־API.** ה־DTOs וה־controller של tsoa הם מקור האמת לנתיבים, לאימות הבסיסי ולתיעוד ב־Swagger. כללים שהאימות הגנרי לא מכסה (כותרת שנחתכת לפני בדיקת אורך, ספירת code points, מספר שלם בטוח) נבדקים ב־`validation/TicketValidation.ts`, שה־service קורא לה.
+- **כל הפרמטרים בגוף הבקשה.** אין פעולות GET ואין פרמטרים ב־URL (לא path ולא query). הרשימה היא `POST /api/tickets/search` ומזהה הפנייה לשינוי סטטוס נשלח בגוף. כך ערכי חיפוש ומזהים לא נשמרים ביומני גישה, בהיסטוריית הדפדפן או ב־cache של proxy. ‏tsoa מוגדר עם `bodyCoercion: false`, ולכן `"2"` לא מתקבל כמספר.
+- **מודלים בין controller ל־service.** ה־controller לא מעביר DTO ל־service. הוא יוצר מחלקת מודל מ־`models/` (`CreateTicketModel`, `ListTicketsModel`, `UpdateTicketStatusModel`) עם השדות המותרים בלבד, ומעביר אותה.
 - **שכבות.** ‏controller ← service ← ממשק repository ← מימוש TypeORM. ה־service לא מכיר HTTP ולא מכיר את מסד הנתונים, ולכן נבדק עם repository מזויף. התלויות מוזרקות בבנאי מתוך composition root קטן (`infrastructure/di/ioc.ts`), ונוצר controller חדש לכל בקשה.
 - **שגיאות.** middleware אחד ב־Express מתרגם את כל הכשלים ל־`{code, message, fieldErrors?}` עם הודעות בעברית. שגיאה בלתי צפויה נרשמת בלוג פעם אחת עם request ID, בלי SQL, stack או תוכן הבקשה.
 - **מסד נתונים.** הסכמה נוצרת רק ב־migrations (`synchronize` כבוי). המסד מוגדר ב־utf8mb4, יש אינדקס על `(created_at, id)` והמיון הוא `created_at DESC, id DESC`. מחרוזת החיפוש עוברת escape, כך ש־`%`, `_` ו־`\` נחשבים לתווים רגילים. ה־seed רץ בטרנזקציה יחד עם סמן שנשמר במסד, ולכן לא משכפל נתונים ולא מאפס אותם.
@@ -65,14 +67,16 @@ e2e/tests/              תרחישי Playwright
 ## דוגמאות API
 
 ```bash
-curl "http://localhost:8080/api/tickets?search=%D7%97%D7%A9%D7%91%D7%95%D7%A0%D7%99%D7%AA&status=open"
+curl -X POST http://localhost:8080/api/tickets/search -H "Content-Type: application/json" \
+  -d '{"page":1,"search":"חשבונית","status":"open"}'
 # {"items":[{"id":14,"title":"חשבונית חסרה","description":"…","status":"open","created_at":"2026-11-16T10:00:00.000Z"}],"page":1,"pageSize":10,"total":1}
+# כל השדות אופציונליים: '{}' מחזיר את עמוד 1 בלי סינון
 
 curl -X POST http://localhost:8080/api/tickets -H "Content-Type: application/json" \
   -d '{"title":"חשבונית חסרה","description":"לא קיבלתי חשבונית"}'
 # 201 {"id":26,"title":"חשבונית חסרה","description":"לא קיבלתי חשבונית","status":"open","created_at":"…"}
 
-curl -X PATCH http://localhost:8080/api/tickets/26/status -H "Content-Type: application/json" -d '{"status":"closed"}'
+curl -X PATCH http://localhost:8080/api/tickets/status -H "Content-Type: application/json" -d '{"id":26,"status":"closed"}'
 # 200 {"id":26,…,"status":"closed",…}
 
 curl -X POST http://localhost:8080/api/tickets -H "Content-Type: application/json" -d '{"title":"ab"}'

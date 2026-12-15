@@ -9,8 +9,15 @@
 דרוש רק Docker Desktop (כולל Windows). אין צורך ב־Node, ב־MySQL מקומי, ב־SQL ידני או בקובץ `.env`.
 
 ```bash
+git clone https://github.com/amit1990amit/fnx.git
+cd fnx
 docker compose up --build
 ```
+
+ההפעלה הראשונה לוקחת כמה דקות, כי Docker מוריד ובונה את כל מה שצריך.
+
+- **Node או MySQL שכבר מותקנים במחשב לא משפיעים.** הפקודה זהה. Docker מריץ גרסאות קבועות משלו (Node 24.24, MySQL 8.4) בתוך קונטיינרים. ה־MySQL של הפרויקט לא פותח פורט במחשב, כך שאין התנגשות עם MySQL מקומי, גם לא על 3306.
+- **פורט 8080 תפוס:** אפשר לבחור פורט אחר. ב־Bash: `WEB_PORT=9090 docker compose up --build`. ב־PowerShell: `$env:WEB_PORT=9090` ואחריו `docker compose up --build`. במקרה כזה הכתובות שבטבלה למטה עוברות לפורט החדש.
 
 | כתובת | מה יש שם |
 | --- | --- |
@@ -28,6 +35,8 @@ docker compose up --build
 docker compose down        # עצירה בטוחה. הנתונים נשמרים ב־volume בשם mysql-data
 docker compose up -d       # הפעלה מחדש. הנתונים וה־seed לא משתנים
 ```
+
+`docker compose up --build` בלי `-d` משאיר את הטרמינל פתוח עם הלוגים. לעצירה לוחצים `Ctrl+C` באותו טרמינל, ואחר כך מריצים `docker compose down` כדי להסיר את הקונטיינרים ואת הרשת.
 
 > ⚠️ **איפוס הרסני:** `docker compose down -v` מוחק את ה־volume ואת **כל** הפניות, כולל פניות שנוצרו ידנית. בהפעלה הבאה ייווצרו שוב 25 פניות הדמו. האפליקציה עצמה אף פעם לא מוחקת נתונים.
 

@@ -32,7 +32,7 @@ export function TicketTable({ tickets, onStatusChanged }: TicketTableProps) {
               </td>
               <td className={styles.dateColumn}>{formatDate(ticket.created_at)}</td>
               <td className={styles.statusColumn}>
-                <StatusSelect ticketId={ticket.id} status={ticket.status} onChanged={onStatusChanged} />
+                <StatusSelect ticketId={ticket.id} status={ticket.status} onStatusChanged={onStatusChanged} />
               </td>
             </tr>
           ))}

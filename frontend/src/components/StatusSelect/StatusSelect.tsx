@@ -12,33 +12,33 @@ interface StatusSelectProps {
   ticketId: number;
   status: TicketStatus;
   /** Called after the server committed the change, to refresh the applied view. */
-  onChanged: () => void;
+  onStatusChanged: () => void;
 }
 
 /**
  * Sends the PATCH immediately on selection. Each row owns its mutation, so pending state and
  * errors are per ticket and concurrent updates on different rows do not interfere.
  */
-export function StatusSelect({ ticketId, status, onChanged }: StatusSelectProps) {
+export function StatusSelect({ ticketId, status, onStatusChanged }: StatusSelectProps) {
   const id = useId();
   const mutation = useUpdateTicketStatus();
   // The chosen value is shown while the list still holds the status it was chosen from.
-  const [choice, setChoice] = useState<{ from: TicketStatus; to: TicketStatus } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const shown = choice !== null && choice.from === status ? choice.to : status;
+  const [optimisticChange, setOptimisticChange] = useState<{ from: TicketStatus; to: TicketStatus } | null>(null);
+  // Once the list moved away from the status the choice was made from, the choice is spent. Dropping it here
+  // (React's "adjust state on prop change" pattern) stops it from coming back if the list later returns to that status.
+  if (optimisticChange !== null && optimisticChange.from !== status) setOptimisticChange(null);
+  // Derived from the mutation: mutate() clears it when a new change starts.
+  const error = mutation.isError ? errorMessage(mutation.error, UPDATE_FAILED) : null;
+  const displayedStatus = optimisticChange !== null && optimisticChange.from === status ? optimisticChange.to : status;
 
-  const handleChange = (next: TicketStatus) => {
-    if (next === shown || mutation.isPending) return;
-    setChoice({ from: status, to: next });
-    setError(null);
+  const handleChange = (nextStatus: TicketStatus) => {
+    if (nextStatus === displayedStatus || mutation.isPending) return;
+    setOptimisticChange({ from: status, to: nextStatus });
     mutation.mutate(
-      { id: ticketId, status: next },
+      { id: ticketId, status: nextStatus },
       {
-        onSuccess: () => onChanged(),
-        onError: (failure) => {
-          setChoice(null);
-          setError(errorMessage(failure, UPDATE_FAILED));
-        },
+        onSuccess: () => onStatusChanged(),
+        onError: () => setOptimisticChange(null),
       },
     );
   };
@@ -51,7 +51,7 @@ export function StatusSelect({ ticketId, status, onChanged }: StatusSelectProps)
         aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={error ? true : undefined}
         aria-busy={mutation.isPending || undefined}
-        value={shown}
+        value={displayedStatus}
         disabled={mutation.isPending}
         onChange={(event) => handleChange(event.target.value as TicketStatus)}
       >

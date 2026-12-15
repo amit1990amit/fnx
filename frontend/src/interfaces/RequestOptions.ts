@@ -1,7 +1,7 @@
 import type { HttpMethod } from '../types/http';
 
 export interface RequestOptions<T> {
-  method?: HttpMethod;
+  method: HttpMethod;
   body?: unknown;
   signal?: AbortSignal;
   timeoutMs?: number;

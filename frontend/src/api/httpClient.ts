@@ -89,7 +89,7 @@ export async function requestJson<T>(path: string, options: RequestOptions<T>): 
     let response: Response;
     try {
       response = await fetch(path, {
-        method: options.method ?? 'GET',
+        method: options.method,
         headers: hasBody ? SEND_JSON : ACCEPT_JSON,
         body: hasBody ? JSON.stringify(options.body) : undefined,
         signal: controller.signal,

@@ -3,7 +3,20 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Ticket } from './interfaces/Ticket';
-import { deferred, FakeApi, http, HttpResponse, jsonError, makeTicket, renderWithClient, server } from './testUtils';
+import {
+  deferred,
+  FakeApi,
+  http,
+  HttpResponse,
+  jsonError,
+  type ListBody,
+  makeTicket,
+  readBody,
+  renderWithClient,
+  SEARCH_PATH,
+  server,
+  STATUS_PATH,
+} from './testUtils';
 
 function seed(count: number, overrides: (id: number) => Partial<Ticket> = () => ({})): Ticket[] {
   return Array.from({ length: count }, (_, index) => makeTicket(index + 1, overrides(index + 1)));
@@ -40,7 +53,7 @@ describe('App: loading and listing', () => {
     expect(await screen.findByText('עמוד 1 מתוך 3')).toBeInTheDocument();
     await waitFor(() => expect(rowTitles()).toHaveLength(10));
     expect(rowTitles()[0]).toBe('פנייה 25');
-    expect(api.requestsTo('GET')[0]?.url.search).toBe('');
+    expect(api.listBodies()[0]).toEqual({ page: 1 });
     expect(screen.getByRole('heading', { name: 'פניות שירות' })).toBeInTheDocument();
   });
 
@@ -50,8 +63,8 @@ describe('App: loading and listing', () => {
     const { user, next } = setup(api);
     await waitFor(() => expect(rowTitles()).toHaveLength(10));
     server.use(
-      http.get('/api/tickets', async ({ request }) => {
-        if (new URL(request.url).searchParams.get('page') === '2') await slowPage.promise;
+      http.post(SEARCH_PATH, async ({ request }) => {
+        if ((await readBody<ListBody>(request)).page === 2) await slowPage.promise;
         return undefined;
       }),
     );
@@ -81,9 +94,9 @@ describe('App: loading and listing', () => {
     const api = new FakeApi(seed(3)).install();
     let failures = 1;
     server.use(
-      http.get('/api/tickets', ({ request }) => {
+      http.post(SEARCH_PATH, async ({ request }) => {
         if (failures-- > 0) {
-          api.requests.push({ method: 'GET', url: new URL(request.url), body: undefined });
+          api.requests.push({ method: 'POST', url: new URL(request.url), body: await readBody(request) });
           return jsonError(503, '<html>Service Unavailable</html>');
         }
         return undefined;
@@ -96,8 +109,8 @@ describe('App: loading and listing', () => {
     expect(screen.getByLabelText('כותרת')).toBeEnabled();
     await userEvent.click(within(alert).getByRole('button', { name: 'נסה שוב' }));
     await waitFor(() => expect(rowTitles()).toHaveLength(3));
-    const urls = api.requestsTo('GET').map((request) => request.url.search);
-    expect(urls).toEqual(['', '']);
+    const bodies = api.listBodies();
+    expect(bodies).toEqual([{ page: 1 }, { page: 1 }]);
   });
 
   it('shows loading instead of the old error while a retry runs', async () => {
@@ -105,7 +118,7 @@ describe('App: loading and listing', () => {
     const retryGate = deferred();
     let reads = 0;
     server.use(
-      http.get('/api/tickets', async () => {
+      http.post(SEARCH_PATH, async () => {
         reads += 1;
         if (reads === 1) return jsonError(503, { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בשרת' });
         await retryGate.promise;
@@ -138,19 +151,16 @@ describe('App: search, filter and paging', () => {
 
     await user.type(searchInput(), 'חשבונית');
     await user.selectOptions(statusFilter(), 'פתוחה');
-    expect(api.requestsTo('GET')).toHaveLength(1);
+    expect(api.listBodies()).toHaveLength(1);
 
     await user.click(searchButton());
     await waitFor(() => expect(rowTitles()).toEqual(['חשבונית חסרה']));
-    const searchRequest = api.requestsTo('GET')[1]!.url;
-    expect(searchRequest.searchParams.get('search')).toBe('חשבונית');
-    expect(searchRequest.searchParams.get('status')).toBe('open');
-    expect(searchRequest.searchParams.has('page')).toBe(false);
+    expect(api.listBodies()[1]).toEqual({ page: 1, search: 'חשבונית', status: 'open' });
 
     await user.selectOptions(statusFilter(), 'כל הסטטוסים');
     await user.type(searchInput(), '{Enter}');
     await waitFor(() => expect(rowTitles()).toEqual(['חשבונית כפולה', 'חשבונית חסרה']));
-    expect(api.requestsTo('GET')[2]!.url.searchParams.has('status')).toBe(false);
+    expect(api.listBodies()[2]).toEqual({ page: 1, search: 'חשבונית' });
   });
 
   it('pages with the applied query even after the draft changed, and resets to page 1 on search', async () => {
@@ -165,14 +175,12 @@ describe('App: search, filter and paging', () => {
     await user.click(next());
     await screen.findByText('עמוד 3 מתוך 3');
     await waitFor(() => expect(rowTitles()).toHaveLength(5));
-    const lastRead = api.requestsTo('GET').at(-1)!.url;
-    expect(lastRead.searchParams.get('page')).toBe('3');
-    expect(lastRead.searchParams.has('search')).toBe(false);
+    expect(api.listBodies().at(-1)).toEqual({ page: 3 });
     expect(next()).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'חפש' }));
     await screen.findByText('עמוד 1 מתוך 1');
-    expect(api.requestsTo('GET').at(-1)!.url.searchParams.has('page')).toBe(false);
+    expect(api.listBodies().at(-1)?.page).toBe(1);
     expect(previous()).toBeDisabled();
   });
 
@@ -182,8 +190,8 @@ describe('App: search, filter and paging', () => {
     const { user, searchInput, searchButton } = setup(api);
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
     server.use(
-      http.get('/api/tickets', async ({ request }) => {
-        if (new URL(request.url).searchParams.get('search') === 'אלף') {
+      http.post(SEARCH_PATH, async ({ request }) => {
+        if ((await readBody<ListBody>(request)).search === 'אלף') {
           await slow.promise;
           return HttpResponse.json({ items: [makeTicket(1, { title: 'אלף' })], page: 1, pageSize: 10, total: 1 });
         }
@@ -208,8 +216,8 @@ describe('App: search, filter and paging', () => {
     const { user, searchInput } = setup(api);
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
     server.use(
-      http.get('/api/tickets', async ({ request }) => {
-        if (new URL(request.url).searchParams.get('search') === 'אלף') {
+      http.post(SEARCH_PATH, async ({ request }) => {
+        if ((await readBody<ListBody>(request)).search === 'אלף') {
           await slow.promise;
           return jsonError(500, { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר' });
         }
@@ -245,7 +253,7 @@ describe('App: creating tickets', () => {
     expect(searchInput()).toHaveValue('');
     expect(statusFilter()).toHaveDisplayValue('כל הסטטוסים');
     expect(screen.getByLabelText('כותרת')).toHaveValue('');
-    expect(api.requestsTo('GET').at(-1)!.url.search).toBe('');
+    expect(api.listBodies().at(-1)).toEqual({ page: 1 });
   });
 
   it('refetches when created while already on the unfiltered first page', async () => {
@@ -281,7 +289,7 @@ describe('App: creating tickets', () => {
     await screen.findByText('הפנייה נוצרה בהצלחה');
     await waitFor(() => expect(rowTitles()).toEqual(['פנייה חדשה', 'משלוח מתעכב', 'חשבונית חסרה']));
     expect(searchInput()).toHaveValue('');
-    expect(api.requestsTo('GET').at(-1)!.url.search).toBe('');
+    expect(api.listBodies().at(-1)).toEqual({ page: 1 });
   });
 
   it('never shows an unsaved ticket after a failed create', async () => {
@@ -304,12 +312,12 @@ describe('App: status changes', () => {
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
     await user.selectOptions(statusFilter(), 'פתוחה');
     await user.click(screen.getByRole('button', { name: 'חפש' }));
-    await waitFor(() => expect(api.requestsTo('GET')).toHaveLength(2));
+    await waitFor(() => expect(api.listBodies()).toHaveLength(2));
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'סטטוס פנייה 1' }), 'סגורה');
     await waitFor(() => expect(rowTitles()).toEqual(['חשבונית שנייה']));
-    expect(api.requestsTo('PATCH')[0]?.body).toEqual({ status: 'closed' });
-    expect(api.requestsTo('GET').at(-1)!.url.searchParams.get('status')).toBe('open');
+    expect(api.requestsTo('PATCH', STATUS_PATH)[0]?.body).toEqual({ id: 1, status: 'closed' });
+    expect(api.listBodies().at(-1)?.status).toBe('open');
   });
 
   it('falls back to the preceding page when the current page empties', async () => {
@@ -325,7 +333,7 @@ describe('App: status changes', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'סטטוס פנייה 1' }), 'סגורה');
     await screen.findByText('עמוד 1 מתוך 1');
     await waitFor(() => expect(rowTitles()).toHaveLength(10));
-    expect(api.requestsTo('GET').at(-1)!.url.searchParams.has('page')).toBe(false);
+    expect(api.listBodies().at(-1)?.page).toBe(1);
   });
 
   it('keeps pending state per row during concurrent updates', async () => {
@@ -337,8 +345,8 @@ describe('App: status changes', () => {
     setup(api);
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
     server.use(
-      http.patch('/api/tickets/:id/status', async ({ params }) => {
-        await gates.get(String(params.id))!.promise;
+      http.patch(STATUS_PATH, async ({ request }) => {
+        await gates.get(String((await readBody<{ id: number }>(request)).id))!.promise;
         return undefined;
       }),
     );
@@ -370,18 +378,18 @@ describe('App: status changes', () => {
     let reads = 0;
     let writes = 0;
     server.use(
-      http.get('/api/tickets', async ({ request }) => {
+      http.post(SEARCH_PATH, async ({ request }) => {
         reads += 1;
         if (reads === 1) {
           // Snapshot taken when the refresh starts (closed), delivered only later.
-          const snapshot = api.listResponse(new URL(request.url));
+          const snapshot = api.listResponse(await readBody<ListBody>(request));
           await firstRefresh.promise;
           return HttpResponse.json(snapshot);
         }
         if (reads === 2) return HttpResponse.error();
         return undefined;
       }),
-      http.patch('/api/tickets/:id/status', async () => {
+      http.patch(STATUS_PATH, async () => {
         writes += 1;
         if (writes === 2) await secondWrite.promise;
         return undefined;
@@ -408,7 +416,7 @@ describe('App: status changes', () => {
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
     const write = deferred();
     server.use(
-      http.patch('/api/tickets/:id/status', async () => {
+      http.patch(STATUS_PATH, async () => {
         await write.promise;
         return undefined;
       }),
@@ -419,10 +427,10 @@ describe('App: status changes', () => {
     await user.type(searchInput(), 'חשבונית');
     await user.click(searchButton());
     await waitFor(() => expect(rowTitles()).toEqual(['חשבונית חסרה']));
-    const readsBefore = api.requestsTo('GET').length;
+    const readsBefore = api.listBodies().length;
 
     write.resolve();
-    await waitFor(() => expect(api.requestsTo('GET').length).toBeGreaterThan(readsBefore));
+    await waitFor(() => expect(api.listBodies().length).toBeGreaterThan(readsBefore));
   });
 
   it('shows the committed status on a row that left the filter when the refresh fails', async () => {
@@ -431,8 +439,8 @@ describe('App: status changes', () => {
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
     await user.selectOptions(statusFilter(), 'פתוחה');
     await user.click(searchButton());
-    await waitFor(() => expect(api.requestsTo('GET')).toHaveLength(2));
-    server.use(http.get('/api/tickets', () => HttpResponse.error()));
+    await waitFor(() => expect(api.listBodies()).toHaveLength(2));
+    server.use(http.post(SEARCH_PATH, () => HttpResponse.error()));
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'סטטוס פנייה 2' }), 'סגורה');
     await screen.findByRole('alert');
@@ -447,7 +455,7 @@ describe('App: status changes', () => {
     await waitFor(() => expect(rowTitles()).toHaveLength(2));
     let failNextRead = true;
     server.use(
-      http.get('/api/tickets', () => {
+      http.post(SEARCH_PATH, () => {
         if (failNextRead) {
           failNextRead = false;
           return HttpResponse.error();
@@ -463,7 +471,7 @@ describe('App: status changes', () => {
 
     await user.click(within(alert).getByRole('button', { name: 'נסה שוב' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(api.requestsTo('PATCH')).toHaveLength(1);
+    expect(api.requestsTo('PATCH', STATUS_PATH)).toHaveLength(1);
     expect(screen.getByRole('combobox', { name: 'סטטוס פנייה 2' })).toHaveDisplayValue('סגורה');
   });
 });

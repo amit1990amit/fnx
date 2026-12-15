@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ticketKeys } from '../../hooks/useTickets';
 import type { TicketPage } from '../../interfaces/Ticket';
-import { deferred, http, HttpResponse, jsonError, makeTicket, renderWithClient, server } from '../../testUtils';
+import { deferred, http, HttpResponse, jsonError, makeTicket, renderWithClient, server, STATUS_PATH } from '../../testUtils';
 import { StatusSelect } from './StatusSelect';
 
 describe('StatusSelect', () => {
@@ -12,7 +12,7 @@ describe('StatusSelect', () => {
     const gate = deferred();
     const bodies: unknown[] = [];
     server.use(
-      http.patch('/api/tickets/7/status', async ({ request }) => {
+      http.patch(STATUS_PATH, async ({ request }) => {
         bodies.push(await request.json());
         await gate.promise;
         return HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' });
@@ -29,7 +29,7 @@ describe('StatusSelect', () => {
     await user.selectOptions(select, 'סגורה');
     expect(select).toHaveDisplayValue('סגורה');
     expect(select).toBeDisabled();
-    await waitFor(() => expect(bodies).toEqual([{ status: 'closed' }]));
+    await waitFor(() => expect(bodies).toEqual([{ id: 7, status: 'closed' }]));
 
     gate.resolve();
     await waitFor(() => expect(select).toBeEnabled());
@@ -42,7 +42,7 @@ describe('StatusSelect', () => {
   });
 
   it('restores the previous value and shows an inline error on failure', async () => {
-    server.use(http.patch('/api/tickets/7/status', () => jsonError(500, { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר' })));
+    server.use(http.patch(STATUS_PATH, () => jsonError(500, { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר' })));
     const user = userEvent.setup();
     renderWithClient(<StatusSelect ticketId={7} status="in_progress" />);
     const select = screen.getByRole('combobox', { name: 'סטטוס פנייה 7' });
@@ -58,7 +58,7 @@ describe('StatusSelect', () => {
     let fail = true;
     const gate = deferred();
     server.use(
-      http.patch('/api/tickets/7/status', async () => {
+      http.patch(STATUS_PATH, async () => {
         if (fail) return jsonError(500, { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר' });
         await gate.promise;
         return HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' });
@@ -84,7 +84,7 @@ describe('StatusSelect', () => {
   it('keeps showing the chosen value while pending even if a refresh changes the row', async () => {
     const gate = deferred();
     server.use(
-      http.patch('/api/tickets/7/status', async () => {
+      http.patch(STATUS_PATH, async () => {
         await gate.promise;
         return HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' });
       }),
@@ -114,7 +114,7 @@ describe('StatusSelect', () => {
   });
 
   it('follows later list values once the write settled', async () => {
-    server.use(http.patch('/api/tickets/7/status', () => HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' })));
+    server.use(http.patch(STATUS_PATH, () => HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' })));
     const user = userEvent.setup();
     const { rerender, client } = renderWithClient(<StatusSelect ticketId={7} status="open" />);
     const renderWithStatus = (status: 'open' | 'in_progress' | 'closed') =>

@@ -33,6 +33,21 @@ export interface RecordedRequest {
   body: unknown;
 }
 
+/** Body of a list request, as the client sends it to POST /api/tickets/search. */
+export interface ListBody {
+  page?: number;
+  search?: string;
+  status?: TicketStatus;
+}
+
+export const SEARCH_PATH = '/api/tickets/search';
+export const STATUS_PATH = '/api/tickets/status';
+
+/** Reads a JSON body without consuming it, so a later handler can still read it. */
+export async function readBody<T>(request: Request): Promise<T> {
+  return (await request.clone().json()) as T;
+}
+
 /** Minimal in-memory stand-in for the API. Every request is recorded for assertions. */
 export class FakeApi {
   tickets: Ticket[];
@@ -45,13 +60,18 @@ export class FakeApi {
   }
 
   requestsTo(method: string, pathname = '/api/tickets'): RecordedRequest[] {
-    return this.requests.filter((request) => request.method === method && request.url.pathname.startsWith(pathname));
+    return this.requests.filter((request) => request.method === method && request.url.pathname === pathname);
   }
 
-  listResponse(url: URL) {
-    const search = url.searchParams.get('search')?.trim() ?? '';
-    const status = url.searchParams.get('status');
-    const page = Number(url.searchParams.get('page') ?? '1');
+  /** Bodies of every list request, oldest first. */
+  listBodies(): ListBody[] {
+    return this.requestsTo('POST', SEARCH_PATH).map((request) => request.body as ListBody);
+  }
+
+  listResponse(body: ListBody) {
+    const search = body.search?.trim() ?? '';
+    const status = body.status ?? null;
+    const page = body.page ?? 1;
     const matching = this.tickets
       .filter((ticket) => (search === '' || ticket.title.includes(search)) && (status === null || ticket.status === status))
       .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
@@ -60,13 +80,13 @@ export class FakeApi {
 
   handlers() {
     return [
-      http.get('/api/tickets', ({ request }) => {
-        const url = new URL(request.url);
-        this.requests.push({ method: 'GET', url, body: undefined });
-        return HttpResponse.json(this.listResponse(url));
+      http.post(SEARCH_PATH, async ({ request }) => {
+        const body = await readBody<ListBody>(request);
+        this.requests.push({ method: 'POST', url: new URL(request.url), body });
+        return HttpResponse.json(this.listResponse(body));
       }),
       http.post('/api/tickets', async ({ request }) => {
-        const body = (await request.json()) as { title: string; description?: string };
+        const body = await readBody<{ title: string; description?: string }>(request);
         this.requests.push({ method: 'POST', url: new URL(request.url), body });
         const ticket: Ticket = {
           id: this.nextId++,
@@ -78,10 +98,10 @@ export class FakeApi {
         this.tickets.push(ticket);
         return HttpResponse.json(ticket, { status: 201 });
       }),
-      http.patch('/api/tickets/:id/status', async ({ request, params }) => {
-        const body = (await request.json()) as { status: TicketStatus };
+      http.patch(STATUS_PATH, async ({ request }) => {
+        const body = await readBody<{ id: number; status: TicketStatus }>(request);
         this.requests.push({ method: 'PATCH', url: new URL(request.url), body });
-        const ticket = this.tickets.find((candidate) => candidate.id === Number(params.id));
+        const ticket = this.tickets.find((candidate) => candidate.id === body.id);
         if (!ticket) return HttpResponse.json({ code: 'TICKET_NOT_FOUND', message: 'הפנייה לא נמצאה' }, { status: 404 });
         ticket.status = body.status;
         return HttpResponse.json(ticket);

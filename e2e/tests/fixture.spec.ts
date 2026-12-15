@@ -6,7 +6,7 @@ test.skip(!FIXTURE_URL, 'FIXTURE_URL is not set (run through compose.e2e.yaml)')
 test.use({ baseURL: FIXTURE_URL });
 
 test.beforeAll(async ({ request }) => {
-  const existing = await request.get(`${FIXTURE_URL}/api/tickets`);
+  const existing = await request.post(`${FIXTURE_URL}/api/tickets/search`, { data: {} });
   expect((await existing.json()).total).toBe(0);
   for (let index = 1; index <= 11; index += 1) {
     const response = await request.post(`${FIXTURE_URL}/api/tickets`, { data: { title: `פנייה פתוחה ${index}` } });

@@ -37,7 +37,7 @@ test('search חשבונית with פתוחה shows only חשבונית חסרה; 
   await expect(row).toContainText('16/11/2026');
   await expect(row).toContainText('לא קיבלתי חשבונית עבור ההזמנה האחרונה');
 
-  const patch = page.waitForResponse((response) => response.url().includes('/status') && response.request().method() === 'PATCH');
+  const patch = page.waitForResponse((response) => response.url().endsWith('/api/tickets/status') && response.request().method() === 'PATCH');
   await row.getByRole('combobox', { name: /^סטטוס פנייה \d+$/ }).selectOption({ label: 'סגורה' });
   expect((await patch).status()).toBe(200);
   await expect(page.getByText('לא נמצאו פניות')).toBeVisible();
@@ -48,7 +48,8 @@ test('search חשבונית with פתוחה shows only חשבונית חסרה; 
 test('invalid form submissions send no request and show field errors', async ({ page }) => {
   const posts: string[] = [];
   page.on('request', (request) => {
-    if (request.method() === 'POST') posts.push(request.url());
+    // Only creation counts: list reads are POST /api/tickets/search and are expected.
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/tickets') posts.push(request.url());
   });
   await page.goto('/');
   const ui = screen(page);
@@ -120,12 +121,15 @@ test('desktop puts the form on the right of the table; narrow screens stack it a
 test('Swagger UI loads through the proxy and Try it out works', async ({ page }) => {
   await page.goto('/api/docs/');
   await expect(page.locator('.opblock')).toHaveCount(3);
-  await expect(page.locator('.opblock-get .opblock-summary-path')).toHaveText('/tickets');
-  await expect(page.locator('.opblock-post .opblock-summary-path')).toHaveText('/tickets');
-  await expect(page.locator('.opblock-patch .opblock-summary-path')).toHaveText('/tickets/{id}/status');
+  // No GET operation: every parameter travels in a JSON body.
+  await expect(page.locator('.opblock-get')).toHaveCount(0);
+  await expect(page.locator('.opblock-post .opblock-summary-path')).toHaveText(['/tickets/search', '/tickets']);
+  await expect(page.locator('.opblock-patch .opblock-summary-path')).toHaveText('/tickets/status');
 
-  await page.locator('.opblock-get .opblock-summary').click();
-  await page.getByRole('button', { name: 'Execute' }).click();
-  await expect(page.locator('.live-responses-table tbody .response-col_status').first()).toHaveText('200');
-  await expect(page.locator('.live-responses-table tbody')).toContainText('"pageSize": 10');
+  // The list operation is pre-filled with its documented example body.
+  const search = page.locator('.opblock-post').filter({ has: page.locator('.opblock-summary-path', { hasText: /^\/tickets\/search$/ }) });
+  await search.locator('.opblock-summary').click();
+  await search.getByRole('button', { name: 'Execute' }).click();
+  await expect(search.locator('.live-responses-table tbody .response-col_status').first()).toHaveText('200');
+  await expect(search.locator('.live-responses-table tbody')).toContainText('"pageSize": 10');
 });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TicketValidationError } from '../errors/TicketValidationError';
+import type { CreateTicketModel } from '../models/CreateTicketModel';
+import type { ListTicketsModel } from '../models/ListTicketsModel';
 import {
   MAX_PAGE,
   VALIDATION_MESSAGES,
@@ -7,9 +9,12 @@ import {
   parsePositiveInteger,
   validateListQuery,
   validateNewTicket,
-  validateRawListQuery,
   validateStatus,
 } from './TicketValidation';
+
+/** Runtime values that the model types forbid but a caller could still send. */
+const rawTicket = (input: Record<string, unknown>) => input as unknown as CreateTicketModel;
+const rawList = (input: Record<string, unknown>) => input as unknown as ListTicketsModel;
 
 function fieldErrorsOf(action: () => unknown) {
   try {
@@ -41,8 +46,8 @@ describe('validateNewTicket title', () => {
 
   it('rejects blank and missing titles as required', () => {
     expect(fieldErrorsOf(() => validateNewTicket({ title: '   ' }))).toEqual({ title: VALIDATION_MESSAGES.titleRequired });
-    expect(fieldErrorsOf(() => validateNewTicket({ title: undefined }))).toEqual({ title: VALIDATION_MESSAGES.titleRequired });
-    expect(fieldErrorsOf(() => validateNewTicket({ title: 42 }))).toEqual({ title: VALIDATION_MESSAGES.titleRequired });
+    expect(fieldErrorsOf(() => validateNewTicket(rawTicket({ title: undefined })))).toEqual({ title: VALIDATION_MESSAGES.titleRequired });
+    expect(fieldErrorsOf(() => validateNewTicket(rawTicket({ title: 42 })))).toEqual({ title: VALIDATION_MESSAGES.titleRequired });
   });
 });
 
@@ -67,16 +72,16 @@ describe('validateNewTicket description', () => {
   });
 
   it('rejects explicit null and non-strings', () => {
-    expect(fieldErrorsOf(() => validateNewTicket({ title: 'abc', description: null }))).toEqual({
+    expect(fieldErrorsOf(() => validateNewTicket(rawTicket({ title: 'abc', description: null })))).toEqual({
       description: VALIDATION_MESSAGES.descriptionType,
     });
-    expect(fieldErrorsOf(() => validateNewTicket({ title: 'abc', description: 5 }))).toEqual({
+    expect(fieldErrorsOf(() => validateNewTicket(rawTicket({ title: 'abc', description: 5 })))).toEqual({
       description: VALIDATION_MESSAGES.descriptionType,
     });
   });
 
   it('reports every invalid field at once', () => {
-    expect(Object.keys(fieldErrorsOf(() => validateNewTicket({ title: 'a', description: null })))).toEqual([
+    expect(Object.keys(fieldErrorsOf(() => validateNewTicket(rawTicket({ title: 'a', description: null }))))).toEqual([
       'title',
       'description',
     ]);
@@ -94,17 +99,21 @@ describe('countCodePoints', () => {
 });
 
 describe('parsePositiveInteger', () => {
-  it.each(['1', '10', '9007199254740991'])('accepts %s', (raw) => {
-    expect(parsePositiveInteger(raw, 'id')).toBe(Number(raw));
+  it.each([1, 10, Number.MAX_SAFE_INTEGER])('accepts %s', (value) => {
+    expect(parsePositiveInteger(value, 'id')).toBe(value);
   });
 
-  it.each(['0', '-1', '01', '1.5', '1e2', ' 1', '+1', '', 'abc', '9007199254740992', '0x10'])('rejects %j', (raw) => {
-    expect(fieldErrorsOf(() => parsePositiveInteger(raw, 'id'))).toEqual({ id: VALIDATION_MESSAGES.id });
+  it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN, Number.POSITIVE_INFINITY])('rejects the number %s', (value) => {
+    expect(fieldErrorsOf(() => parsePositiveInteger(value, 'id'))).toEqual({ id: VALIDATION_MESSAGES.id });
   });
 
-  it('rejects unsafe and fractional numbers', () => {
-    expect(() => parsePositiveInteger(Number.MAX_SAFE_INTEGER + 1, 'page')).toThrow(TicketValidationError);
-    expect(() => parsePositiveInteger(2.5, 'page')).toThrow(TicketValidationError);
+  it.each(['1', '01', '1e2', '', null, undefined, true, [1]])('rejects the non-number %j', (value) => {
+    expect(fieldErrorsOf(() => parsePositiveInteger(value, 'id'))).toEqual({ id: VALIDATION_MESSAGES.id });
+  });
+
+  it('applies the given upper bound', () => {
+    expect(parsePositiveInteger(MAX_PAGE, 'page', MAX_PAGE)).toBe(MAX_PAGE);
+    expect(() => parsePositiveInteger(MAX_PAGE + 1, 'page', MAX_PAGE)).toThrow(TicketValidationError);
   });
 });
 
@@ -127,22 +136,10 @@ describe('validateListQuery', () => {
   });
 
   it('rejects unsupported statuses and non-string search', () => {
-    expect(fieldErrorsOf(() => validateListQuery({ status: 'pending', search: ['a'] }))).toEqual({
+    expect(fieldErrorsOf(() => validateListQuery(rawList({ status: 'pending', search: ['a'] })))).toEqual({
       status: VALIDATION_MESSAGES.status,
       search: VALIDATION_MESSAGES.search,
     });
-  });
-});
-
-describe('validateRawListQuery', () => {
-  it('accepts known scalar keys', () => {
-    expect(() => validateRawListQuery({ page: '2', search: 'x', status: 'open' })).not.toThrow();
-  });
-
-  it('rejects repeated keys, unknown keys and non-decimal page text', () => {
-    expect(fieldErrorsOf(() => validateRawListQuery({ page: ['1', '2'] }))).toEqual({ page: VALIDATION_MESSAGES.page });
-    expect(fieldErrorsOf(() => validateRawListQuery({ sort: 'id' }))).toEqual({});
-    expect(fieldErrorsOf(() => validateRawListQuery({ page: '1e1' }))).toEqual({ page: VALIDATION_MESSAGES.page });
   });
 });
 

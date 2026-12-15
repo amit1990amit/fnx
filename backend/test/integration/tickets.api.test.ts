@@ -29,8 +29,8 @@ function expectSafeError(body: Record<string, unknown>, code: string) {
   expect(JSON.stringify(body)).not.toMatch(/stack|sql|ER_|Error:|at \//i);
 }
 
-async function list(query = '') {
-  const response = await request(app).get(`/api/tickets${query}`);
+async function list(body: Record<string, unknown> = {}) {
+  const response = await request(app).post('/api/tickets/search').send(body);
   expect(response.status).toBe(200);
   return response.body as { items: Array<{ id: number; title: string; status: string; description: string | null; created_at: string }>; page: number; pageSize: number; total: number };
 }
@@ -55,7 +55,7 @@ describe('seeded listing', () => {
   });
 
   it('pages 25 tickets as 10/10/5 and returns an empty page past the end', async () => {
-    const pages = await Promise.all([1, 2, 3, 4].map((page) => list(`?page=${page}`)));
+    const pages = await Promise.all([1, 2, 3, 4].map((page) => list({ page })));
     expect(pages.map((page) => page.items.length)).toEqual([10, 10, 5, 0]);
     expect(pages.every((page) => page.total === 25 && page.pageSize === 10)).toBe(true);
     expect(pages[3]?.page).toBe(4);
@@ -64,7 +64,7 @@ describe('seeded listing', () => {
   });
 
   it('defaults to page 1 and orders by created_at DESC, id DESC with a stable tie', async () => {
-    const all = [...(await list()).items, ...(await list('?page=2')).items, ...(await list('?page=3')).items];
+    const all = [...(await list()).items, ...(await list({ page: 2 })).items, ...(await list({ page: 3 })).items];
     for (let index = 1; index < all.length; index += 1) {
       const previous = all[index - 1]!;
       const current = all[index]!;
@@ -84,31 +84,31 @@ describe('seeded listing', () => {
   });
 
   it('matches Hebrew substrings in the title only and combines with status using AND', async () => {
-    const search = encodeURIComponent('חשבונית');
-    const all = await list(`?search=${search}`);
+    const search = 'חשבונית';
+    const all = await list({ search });
     expect(all.items.map((ticket) => ticket.title).sort()).toEqual(['בקשה לחשבונית מס מתוקנת', 'חשבונית חסרה', 'חשבונית כפולה'].sort());
     expect(all.total).toBe(3);
 
-    const open = await list(`?search=${search}&status=open`);
+    const open = await list({ search, status: 'open' });
     expect(open.items.map((ticket) => ticket.title)).toEqual(['חשבונית חסרה']);
     expect(open.total).toBe(1);
 
     // "ההזמנה" appears only in descriptions.
-    expect((await list(`?search=${encodeURIComponent('ההזמנה')}`)).total).toBe(0);
+    expect((await list({ search: 'ההזמנה' })).total).toBe(0);
   });
 
   it('counts the filtered total before paging', async () => {
-    expect((await list('?status=open')).total).toBe(9);
-    expect((await list('?status=in_progress')).total).toBe(8);
-    const closed = await list('?status=closed');
+    expect((await list({ status: 'open' })).total).toBe(9);
+    expect((await list({ status: 'in_progress' })).total).toBe(8);
+    const closed = await list({ status: 'closed' });
     expect(closed.total).toBe(8);
     expect(closed.items.every((ticket) => ticket.status === 'closed')).toBe(true);
-    expect((await list('?status=open&page=2')).items).toHaveLength(0);
+    expect((await list({ status: 'open', page: 2 })).items).toHaveLength(0);
   });
 
   it('treats empty and blank search as no restriction', async () => {
-    expect((await list('?search=')).total).toBe(25);
-    expect((await list('?search=%20%20')).total).toBe(25);
+    expect((await list({ search: '' })).total).toBe(25);
+    expect((await list({ search: '  ' })).total).toBe(25);
   });
 });
 
@@ -126,7 +126,7 @@ describe('literal search characters', () => {
     ['!', ['סימן ! בכותרת']],
     ['10%', ['הנחה של 10% בלבד']],
   ])('%j matches literally', async (search, titles) => {
-    const page = await list(`?search=${encodeURIComponent(search)}`);
+    const page = await list({ search });
     expect(page.items.map((ticket) => ticket.title)).toEqual(titles);
     expect(page.total).toBe(titles.length);
   });
@@ -150,7 +150,7 @@ describe('POST /api/tickets', () => {
     expect((rows[0]?.created_at as Date).toISOString()).toBe(response.body.created_at);
   });
 
-  it('shows the new ticket first, and a 201 does not leak status into a later GET', async () => {
+  it('shows the new ticket first, and a 201 does not leak status into a later list request', async () => {
     await seedDemoData(dataSource);
     const created = await request(app).post('/api/tickets').send({ title: 'פנייה חדשה' }).expect(201);
     const page = await list();
@@ -212,7 +212,11 @@ describe('POST /api/tickets', () => {
   });
 });
 
-describe('PATCH /api/tickets/:id/status', () => {
+function patchStatus(body: unknown) {
+  return request(app).patch('/api/tickets/status').send(body as object);
+}
+
+describe('PATCH /api/tickets/status', () => {
   let id: number;
 
   beforeEach(async () => {
@@ -221,65 +225,85 @@ describe('PATCH /api/tickets/:id/status', () => {
 
   it('allows every transition and keeps other fields unchanged', async () => {
     const original = (await list()).items[0]!;
-    const transitions = [
-      ['open', 'in_progress'],
-      ['in_progress', 'closed'],
-      ['closed', 'open'],
-      ['open', 'closed'],
-      ['closed', 'in_progress'],
-      ['in_progress', 'open'],
-    ];
-    for (const [, to] of transitions) {
-      const response = await request(app).patch(`/api/tickets/${id}/status`).send({ status: to }).expect(200);
-      expect(response.body).toEqual({ ...original, status: to });
+    for (const status of ['in_progress', 'closed', 'open', 'closed', 'in_progress', 'open']) {
+      const response = await patchStatus({ id, status }).expect(200);
+      expect(response.body).toEqual({ ...original, status });
     }
   });
 
   it('returns 404 for an unknown ticket', async () => {
-    const response = await request(app).patch('/api/tickets/999999/status').send({ status: 'closed' });
+    const response = await patchStatus({ id: 999999, status: 'closed' });
     expect(response.status).toBe(404);
     expectSafeError(response.body, 'TICKET_NOT_FOUND');
   });
 
-  it.each(['0', '-1', '01', '1e2', '1.5', 'abc', '9007199254740992'])('rejects id %j', async (rawId) => {
-    const response = await request(app).patch(`/api/tickets/${rawId}/status`).send({ status: 'closed' });
+  it.each([0, -1, 1.5, '1', '01', 'abc', null, 9007199254740992])('rejects id %j', async (badId) => {
+    const response = await patchStatus({ id: badId, status: 'closed' });
     expect(response.status).toBe(400);
     expectSafeError(response.body, 'VALIDATION_ERROR');
     expect(response.body.fieldErrors).toEqual({ id: 'מזהה הפנייה אינו תקין' });
   });
 
-  it('requires exactly one valid status field', async () => {
-    for (const body of [{}, { status: 'done' }, { status: null }, { status: 'closed', title: 'שינוי' }, { title: 'שינוי' }]) {
-      const response = await request(app).patch(`/api/tickets/${id}/status`).send(body);
+  it('requires exactly the id and a valid status', async () => {
+    for (const body of [
+      {},
+      { id },
+      { status: 'closed' },
+      { id, status: 'done' },
+      { id, status: null },
+      { id, status: 'closed', title: 'שינוי' },
+      { id, title: 'שינוי' },
+      [],
+    ]) {
+      const response = await patchStatus(body);
       expect(response.status).toBe(400);
       expectSafeError(response.body, 'VALIDATION_ERROR');
     }
     const [ticket] = (await list()).items;
     expect(ticket).toMatchObject({ title: 'פריט פגום', status: 'open' });
   });
+
+  it('no longer serves the old path-parameter route', async () => {
+    const response = await request(app).patch(`/api/tickets/${id}/status`).send({ status: 'closed' });
+    expect(response.status).toBe(404);
+  });
 });
 
-describe('GET /api/tickets query validation', () => {
-  it.each([
-    '?page=0',
-    '?page=-1',
-    '?page=1.5',
-    '?page=1e1',
-    '?page=01',
-    '?page=abc',
-    '?page=',
-    '?page=1000001',
-    '?page=1&page=2',
-    '?status=pending',
-    '?status=',
-    '?status=open&status=closed',
-    '?search=a&search=b',
-    '?sort=id',
-    `?search=${'א'.repeat(201)}`,
-  ])('rejects %s', async (query) => {
-    const response = await request(app).get(`/api/tickets${encodeURI(query)}`);
+describe('POST /api/tickets/search body validation', () => {
+  it.each<[string, unknown]>([
+    ['page 0', { page: 0 }],
+    ['negative page', { page: -1 }],
+    ['fractional page', { page: 1.5 }],
+    ['page as text', { page: '2' }],
+    ['page null', { page: null }],
+    ['page above the limit', { page: 1000001 }],
+    ['unsupported status', { status: 'pending' }],
+    ['empty status', { status: '' }],
+    ['status null', { status: null }],
+    ['search as a number', { search: 5 }],
+    ['search as an array', { search: ['a', 'b'] }],
+    ['unknown property', { sort: 'id' }],
+    ['search too long', { search: 'א'.repeat(201) }],
+    ['array body', []],
+  ])('rejects %s', async (_name, body) => {
+    const response = await request(app).post('/api/tickets/search').send(body as object);
     expect(response.status).toBe(400);
     expectSafeError(response.body, 'VALIDATION_ERROR');
+  });
+
+  it('maps malformed JSON and non-JSON bodies', async () => {
+    const malformed = await request(app).post('/api/tickets/search').set('Content-Type', 'application/json').send('{"page": ');
+    expect(malformed.status).toBe(400);
+    expectSafeError(malformed.body, 'INVALID_JSON');
+    const text = await request(app).post('/api/tickets/search').set('Content-Type', 'text/plain').send('page=1');
+    expect(text.status).toBe(415);
+    expectSafeError(text.body, 'UNSUPPORTED_MEDIA_TYPE');
+  });
+
+  it('no longer serves GET for listing', async () => {
+    const response = await request(app).get('/api/tickets?page=1');
+    expect(response.status).toBe(404);
+    expectSafeError(response.body, 'NOT_FOUND');
   });
 });
 
@@ -293,7 +317,7 @@ describe('unexpected failures', () => {
     configureContainer({ ticketsRepository: failing });
     app = buildApp();
 
-    const response = await request(app).get('/api/tickets');
+    const response = await request(app).post('/api/tickets/search').send({});
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר' });
     const errors = logs.filter((entry) => entry.level === 'error');
@@ -314,9 +338,12 @@ describe('API docs and headers', () => {
     const response = await request(app).get('/api/openapi.json').expect(200);
     const paths = response.body.paths as Record<string, Record<string, unknown>>;
     expect(response.body.servers).toEqual([{ url: '/api' }]);
-    expect(Object.keys(paths).sort()).toEqual(['/tickets', '/tickets/{id}/status']);
-    expect(Object.keys(paths['/tickets']!).sort()).toEqual(['get', 'post']);
-    expect(Object.keys(paths['/tickets/{id}/status']!)).toEqual(['patch']);
+    expect(Object.keys(paths).sort()).toEqual(['/tickets', '/tickets/search', '/tickets/status']);
+    expect(Object.keys(paths['/tickets']!)).toEqual(['post']);
+    expect(Object.keys(paths['/tickets/search']!)).toEqual(['post']);
+    expect(Object.keys(paths['/tickets/status']!)).toEqual(['patch']);
+    // No operation takes path or query parameters: everything travels in the body.
+    expect(JSON.stringify(paths)).not.toContain('"in":');
   });
 
   it('serves Swagger UI from local assets', async () => {
@@ -328,7 +355,7 @@ describe('API docs and headers', () => {
   });
 
   it('sets security headers on actual responses', async () => {
-    const response = await request(app).get('/api/tickets');
+    const response = await request(app).post('/api/tickets/search').send({});
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['x-frame-options']).toBe('DENY');
     expect(response.headers['content-security-policy']).toContain("default-src 'none'");

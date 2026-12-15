@@ -16,6 +16,13 @@ export interface TicketPage {
   total: number;
 }
 
+/** Body of POST /api/tickets/search. Omitted search or status means no restriction. */
+export interface ListTicketsRequest {
+  page: number;
+  search?: string;
+  status?: TicketStatus;
+}
+
 export interface CreateTicketRequest {
   title: string;
   description: string;

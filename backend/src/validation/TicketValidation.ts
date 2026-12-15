@@ -1,4 +1,6 @@
-import type { CreateTicketInput, ListTicketsInput, NewTicket } from '../models/Ticket';
+import type { CreateTicketModel } from '../models/CreateTicketModel';
+import type { ListTicketsModel } from '../models/ListTicketsModel';
+import type { NewTicket } from '../models/Ticket';
 import { TICKETS_PAGE_SIZE } from '../models/Ticket';
 import { isTicketStatus, type TicketStatus } from '../models/TicketStatus';
 import { ERROR_MESSAGES } from '../errors/ErrorMessages';
@@ -13,14 +15,12 @@ export const MAX_PAGE = 1_000_000;
 
 export const VALIDATION_MESSAGES = ERROR_MESSAGES.fields;
 
-const POSITIVE_DECIMAL = /^[1-9][0-9]*$/;
-
 /** Unicode code points, so emoji and surrogate pairs count as one character. */
 export function countCodePoints(value: string): number {
   return Array.from(value).length;
 }
 
-export function validateNewTicket(input: CreateTicketInput): NewTicket {
+export function validateNewTicket(input: CreateTicketModel): NewTicket {
   const errors: TicketFieldErrors = {};
   let title = '';
   let description: string | null = null;
@@ -55,20 +55,14 @@ export function validateNewTicket(input: CreateTicketInput): NewTicket {
 }
 
 /**
- * Accepts a positive safe integer, either already numeric or as raw decimal text.
- * Raw text must be plain digits: no sign, exponent, fraction, spaces or leading zeros.
+ * Accepts a positive safe integer sent as a JSON number. Text such as "5" is rejected:
+ * every value arrives in a JSON body, where numbers have their own type.
  */
 export function parsePositiveInteger(value: unknown, field: 'page' | 'id', max = Number.MAX_SAFE_INTEGER): number {
-  let parsed: number | null = null;
-  if (typeof value === 'number') {
-    parsed = value;
-  } else if (typeof value === 'string' && POSITIVE_DECIMAL.test(value) && value.length <= 16) {
-    parsed = Number(value);
-  }
-  if (parsed === null || !Number.isSafeInteger(parsed) || parsed < 1 || parsed > max) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > max) {
     throw new TicketValidationError({ [field]: VALIDATION_MESSAGES[field] });
   }
-  return parsed;
+  return value;
 }
 
 export function validateStatus(value: unknown): TicketStatus {
@@ -86,7 +80,7 @@ export interface NormalizedListQuery {
   limit: number;
 }
 
-export function validateListQuery(input: ListTicketsInput): NormalizedListQuery {
+export function validateListQuery(input: ListTicketsModel): NormalizedListQuery {
   const errors: TicketFieldErrors = {};
   let page = 1;
   let search: string | null = null;
@@ -121,34 +115,4 @@ export function validateListQuery(input: ListTicketsInput): NormalizedListQuery 
     throw new TicketValidationError(errors);
   }
   return { page, search, status, limit: TICKETS_PAGE_SIZE, offset: (page - 1) * TICKETS_PAGE_SIZE };
-}
-
-const LIST_QUERY_KEYS = ['page', 'search', 'status'] as const;
-
-/**
- * Checks the raw query object before generated coercion can hide problems:
- * unknown keys and repeated scalar keys are rejected.
- */
-export function validateRawListQuery(rawQuery: Record<string, unknown>): void {
-  const errors: TicketFieldErrors = {};
-  let unknownKey = false;
-  for (const [key, value] of Object.entries(rawQuery)) {
-    if (!(LIST_QUERY_KEYS as readonly string[]).includes(key)) {
-      unknownKey = true;
-      continue;
-    }
-    const field = key as (typeof LIST_QUERY_KEYS)[number];
-    if (Array.isArray(value)) {
-      errors[field] = VALIDATION_MESSAGES[field];
-    } else if (field === 'page' && typeof value === 'string') {
-      try {
-        parsePositiveInteger(value, 'page', MAX_PAGE);
-      } catch {
-        errors.page = VALIDATION_MESSAGES.page;
-      }
-    }
-  }
-  if (unknownKey || Object.keys(errors).length > 0) {
-    throw new TicketValidationError(errors);
-  }
 }

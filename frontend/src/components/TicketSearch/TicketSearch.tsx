@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { TICKET_STATUSES, type TicketStatus } from '../../enums/TicketStatus';
 import type { SearchFilters } from '../../interfaces/TicketListQuery';
 import { STATUS_LABELS } from '../../format';
@@ -17,7 +17,13 @@ export function TicketSearch({ onSearch }: TicketSearchProps) {
   const [status, setStatus] = useState<TicketStatus | ''>('');
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (event: FormEvent) => {
+  // Clears the error only once the edited value is valid again.
+  const handleSearchChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setSearch(event.target.value);
+    if (error && !validateSearch(event.target.value)) setError(null);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const message = validateSearch(search);
     if (message) {
@@ -42,10 +48,7 @@ export function TicketSearch({ onSearch }: TicketSearchProps) {
           value={search}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            if (error && !validateSearch(event.target.value)) setError(null);
-          }}
+          onChange={handleSearchChange}
         />
         {error && (
           <p id={`${id}-error`} className={styles.error} role="alert">

@@ -31,22 +31,26 @@ export function TicketList({
   onPrevious,
   onNext,
 }: TicketListProps) {
-  const isEmpty = tickets !== undefined && tickets.length === 0;
+  const hasError = error !== null;
+  const isLoading = !hasError && loading;
+  const isEmpty = !hasError && !loading && tickets?.length === 0;
+  // Not gated on the error: after a committed write whose refresh failed, the rows stay next to the error.
+  const hasTickets = tickets !== undefined && tickets.length > 0;
 
   return (
     <section className={styles.listPanel} aria-label={TEXTS.list.label}>
-      {error !== null && <ErrorMessage message={errorMessage(error, TEXTS.list.loadFailed)} onRetry={onRetry} />}
-      {error === null && loading && (
+      {hasError && <ErrorMessage message={errorMessage(error, TEXTS.list.loadFailed)} onRetry={onRetry} />}
+      {isLoading && (
         <p className={styles.message} role="status">
           {TEXTS.list.loading}
         </p>
       )}
-      {error === null && isEmpty && (
+      {isEmpty && (
         <p className={styles.message} role="status">
           {TEXTS.list.empty}
         </p>
       )}
-      {tickets && tickets.length > 0 && <TicketTable tickets={tickets} onStatusChanged={onStatusChanged} />}
+      {hasTickets && <TicketTable tickets={tickets} onStatusChanged={onStatusChanged} />}
       <Pagination page={page} totalPages={totalPages} disabled={loading} onPrevious={onPrevious} onNext={onNext} />
     </section>
   );

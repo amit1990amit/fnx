@@ -21,8 +21,8 @@ export function CreateTicketForm({ onCreated }: CreateTicketFormProps) {
     'aria-invalid': form.errors[field] ? true : undefined,
     'aria-describedby': form.errors[field] ? fieldErrorId(inputId(field)) : undefined,
     ref: form.registerInput(field),
-    onBlur: () => form.blur(field),
-    onChange: (event: { target: { value: string } }) => form.change(field, event.target.value),
+    onBlur: () => form.handleBlur(field),
+    onChange: (event: { target: { value: string } }) => form.handleChange(field, event.target.value),
   });
 
   return (
@@ -30,7 +30,7 @@ export function CreateTicketForm({ onCreated }: CreateTicketFormProps) {
       <h2 id={`${id}-heading`} className={styles.heading}>
         {TEXTS.createForm.heading}
       </h2>
-      <form onSubmit={form.submit} noValidate>
+      <form onSubmit={form.handleSubmit} noValidate>
         <FormField inputId={inputId('title')} label={TEXTS.createForm.title} error={form.errors.title}>
           <input {...sharedProps('title')} className={styles.input} type="text" autoComplete="off" />
         </FormField>

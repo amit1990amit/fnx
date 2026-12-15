@@ -11,7 +11,7 @@ const CREATE_FAILED = TEXTS.createForm.failed;
 const CREATE_UNCERTAIN = TEXTS.createForm.uncertain;
 const CREATED = TEXTS.createForm.created;
 
-const EMPTY: TicketFormValues = { title: '', description: '' };
+const INITIAL_FORM_VALUES: TicketFormValues = { title: '', description: '' };
 
 type FieldElement = HTMLInputElement | HTMLTextAreaElement;
 
@@ -21,28 +21,28 @@ type FieldElement = HTMLInputElement | HTMLTextAreaElement;
  * against duplicate submits. The component only renders what this returns.
  */
 export function useTicketForm(onCreated: (ticket: Ticket) => void) {
-  const mutation = useCreateTicket();
-  const [values, setValues] = useState<TicketFormValues>(EMPTY);
+  const createTicketMutation = useCreateTicket();
+  const [values, setValues] = useState<TicketFormValues>(INITIAL_FORM_VALUES);
   const [errors, setErrors] = useState<TicketFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const inFlight = useRef(false);
-  const latestValues = useRef<TicketFormValues>(EMPTY);
-  const inputs = useRef<Partial<Record<TicketFormField, FieldElement | null>>>({});
+  const isSubmittingRef = useRef(false);
+  const latestValuesRef = useRef<TicketFormValues>(INITIAL_FORM_VALUES);
+  const inputRefs = useRef<Partial<Record<TicketFormField, FieldElement | null>>>({});
   // A server field error stays only while the field still holds the value that was submitted.
-  const serverErrorValues = useRef<Partial<TicketFormValues>>({});
+  const serverErrorValuesRef = useRef<Partial<TicketFormValues>>({});
 
   const updateValues = (next: TicketFormValues) => {
-    latestValues.current = next;
+    latestValuesRef.current = next;
     setValues(next);
   };
 
   const focusFirstInvalid = (fieldErrors: TicketFormErrors) => {
-    const first = TICKET_FORM_FIELDS.find((field) => fieldErrors[field]);
-    if (first) inputs.current[first]?.focus();
+    const firstInvalidField = TICKET_FORM_FIELDS.find((field) => fieldErrors[field]);
+    if (firstInvalidField) inputRefs.current[firstInvalidField]?.focus();
   };
 
-  const change = (field: TicketFormField, value: string) => {
+  const handleChange = (field: TicketFormField, value: string) => {
     updateValues({ ...values, [field]: value });
     setNotice(null);
     // Only a field that is already marked invalid is revalidated while typing; a corrected field clears.
@@ -51,9 +51,9 @@ export function useTicketForm(onCreated: (ticket: Ticket) => void) {
     }
   };
 
-  const blur = (field: TicketFormField) => {
+  const handleBlur = (field: TicketFormField) => {
     const message = FIELD_VALIDATORS[field](values[field]);
-    const serverErrorStillApplies = serverErrorValues.current[field] === latestValues.current[field];
+    const serverErrorStillApplies = serverErrorValuesRef.current[field] === latestValuesRef.current[field];
     setErrors((previous) => {
       if (message) return { ...previous, [field]: message };
       if (previous[field] && serverErrorStillApplies) return previous;
@@ -62,13 +62,13 @@ export function useTicketForm(onCreated: (ticket: Ticket) => void) {
   };
 
   /** Keeps server field errors only for values the user has not edited since submitting. */
-  const applyServerErrors = (error: ApiError, submitted: TicketFormValues) => {
+  const applyServerErrors = (error: ApiError, submittedValues: TicketFormValues) => {
     const serverErrors: TicketFormErrors = {};
     for (const field of TICKET_FORM_FIELDS) {
       const message = error.fieldErrors[field];
-      if (message && latestValues.current[field] === submitted[field]) {
+      if (message && latestValuesRef.current[field] === submittedValues[field]) {
         serverErrors[field] = message;
-        serverErrorValues.current[field] = submitted[field];
+        serverErrorValuesRef.current[field] = submittedValues[field];
       }
     }
     setErrors((previous) => ({ ...previous, ...serverErrors }));
@@ -76,9 +76,9 @@ export function useTicketForm(onCreated: (ticket: Ticket) => void) {
     focusFirstInvalid(serverErrors);
   };
 
-  const handleCreateError = (error: unknown, submitted: TicketFormValues) => {
+  const handleCreateError = (error: unknown, submittedValues: TicketFormValues) => {
     if (error instanceof ApiError && error.kind === ApiErrorKind.Http) {
-      applyServerErrors(error, submitted);
+      applyServerErrors(error, submittedValues);
     } else if (isUncertainFailure(error)) {
       setFormError(CREATE_UNCERTAIN);
     } else {
@@ -86,9 +86,9 @@ export function useTicketForm(onCreated: (ticket: Ticket) => void) {
     }
   };
 
-  const submit = (event: FormEvent) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (isSubmittingRef.current) return;
     setFormError(null);
     setNotice(null);
     const clientErrors = validateTicketForm(values);
@@ -98,25 +98,25 @@ export function useTicketForm(onCreated: (ticket: Ticket) => void) {
       return;
     }
 
-    inFlight.current = true;
-    serverErrorValues.current = {};
-    const submitted = { ...values };
-    mutation.mutate(submitted, {
+    isSubmittingRef.current = true;
+    serverErrorValuesRef.current = {};
+    const submittedValues = { ...values };
+    createTicketMutation.mutate(submittedValues, {
       onSuccess: (ticket) => {
-        updateValues(EMPTY);
+        updateValues(INITIAL_FORM_VALUES);
         setErrors({});
         setNotice(CREATED);
         onCreated(ticket);
       },
-      onError: (error) => handleCreateError(error, submitted),
+      onError: (error) => handleCreateError(error, submittedValues),
       onSettled: () => {
-        inFlight.current = false;
+        isSubmittingRef.current = false;
       },
     });
   };
 
   const registerInput = (field: TicketFormField) => (element: FieldElement | null) => {
-    inputs.current[field] = element;
+    inputRefs.current[field] = element;
   };
 
   return {
@@ -124,10 +124,10 @@ export function useTicketForm(onCreated: (ticket: Ticket) => void) {
     errors,
     formError,
     notice,
-    pending: mutation.isPending,
-    change,
-    blur,
-    submit,
+    pending: createTicketMutation.isPending,
+    handleChange,
+    handleBlur,
+    handleSubmit,
     registerInput,
   };
 }

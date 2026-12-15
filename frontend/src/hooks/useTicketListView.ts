@@ -19,47 +19,47 @@ function sameQuery(a: TicketListQuery, b: TicketListQuery): boolean {
  * empty-page fallback and the reset after creation. The component only renders what this returns.
  */
 export function useTicketListView() {
-  const [applied, setApplied] = useState<TicketListQuery>(INITIAL_QUERY);
+  const [appliedQuery, setAppliedQuery] = useState<TicketListQuery>(INITIAL_QUERY);
   // Changing the key remounts the search bar, clearing its draft inputs.
   const [searchFormKey, setSearchFormKey] = useState(0);
-  const list = useTicketList(applied);
+  const ticketList = useTicketList(appliedQuery);
 
-  const current = list.isPlaceholderData ? undefined : list.data;
+  const currentPageData = ticketList.isPlaceholderData ? undefined : ticketList.data;
   // Unknown until the first response.
-  const totalPages = list.data ? countPages(list.data) : null;
-  const loading = list.isPending || list.isPlaceholderData;
+  const totalPages = ticketList.data ? countPages(ticketList.data) : null;
+  const isLoading = ticketList.isPending || ticketList.isPlaceholderData;
 
   // A page that became empty (e.g. its last row left the filter) falls back to the preceding page.
-  if (current && current.items.length === 0 && applied.page > 1 && !list.isFetching) {
-    setApplied({ ...applied, page: Math.min(applied.page - 1, countPages(current)) });
+  if (currentPageData && currentPageData.items.length === 0 && appliedQuery.page > 1 && !ticketList.isFetching) {
+    setAppliedQuery({ ...appliedQuery, page: Math.min(appliedQuery.page - 1, countPages(currentPageData)) });
   }
 
   // A ref, because resetAfterCreate may run from a callback captured before a newer search was applied.
-  const appliedRef = useRef(applied);
+  const appliedQueryRef = useRef(appliedQuery);
   useEffect(() => {
-    appliedRef.current = applied;
-  }, [applied]);
+    appliedQueryRef.current = appliedQuery;
+  }, [appliedQuery]);
 
   const applyQuery = (next: TicketListQuery) => {
-    if (sameQuery(next, appliedRef.current)) {
-      void list.refetch();
+    if (sameQuery(next, appliedQueryRef.current)) {
+      void ticketList.refetch();
     } else {
-      appliedRef.current = next;
-      setApplied(next);
+      appliedQueryRef.current = next;
+      setAppliedQuery(next);
     }
   };
 
   return {
     searchFormKey,
-    page: applied.page,
+    page: appliedQuery.page,
     totalPages,
-    tickets: current?.items,
-    loading,
-    error: list.isError ? list.error : null,
-    retry: () => void list.refetch(),
+    tickets: currentPageData?.items,
+    loading: isLoading,
+    error: ticketList.isError ? ticketList.error : null,
+    retry: () => void ticketList.refetch(),
     search: (filters: SearchFilters) => applyQuery({ ...filters, page: 1 }),
-    previousPage: () => applyQuery({ ...applied, page: applied.page - 1 }),
-    nextPage: () => applyQuery({ ...applied, page: applied.page + 1 }),
+    previousPage: () => applyQuery({ ...appliedQuery, page: appliedQuery.page - 1 }),
+    nextPage: () => applyQuery({ ...appliedQuery, page: appliedQuery.page + 1 }),
     /** Clears draft and applied filters, returns to page 1 and loads fresh data with the new ticket first. */
     resetAfterCreate: () => {
       setSearchFormKey((key) => key + 1);

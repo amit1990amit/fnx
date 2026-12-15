@@ -6,58 +6,12 @@
   gap: 16px;
 }
 
-.header {
-  margin-bottom: 4px;
-}
-
-.title {
-  margin: 0;
-  font-size: 1.75rem;
-}
-
-.subtitle {
-  margin: 4px 0 0;
-  color: var(--color-muted);
-}
-
 /* RTL: the first column (the form) sits on the right, the wider list on the left. */
 .layout {
   display: grid;
   grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
-}
-
-.listPanel {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  overflow: hidden;
-}
-
-.message {
-  margin: 0;
-  padding: 32px 16px;
-  text-align: center;
-  color: var(--color-muted);
-}
-
-.listError {
-  composes: alert from './components/shared.module.css';
-  margin: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.listError p {
-  margin: 0;
-}
-
-.retry {
-  composes: secondaryButton from './components/shared.module.css';
 }
 
 @media (max-width: 800px) {

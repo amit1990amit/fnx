@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { errorMessage } from '../../api/httpClient';
 import { TICKET_STATUSES, type TicketStatus } from '../../enums/TicketStatus';
 import { STATUS_LABELS } from '../../format';
@@ -11,36 +11,23 @@ const UPDATE_FAILED = TEXTS.status.updateFailed;
 interface StatusSelectProps {
   ticketId: number;
   status: TicketStatus;
-  /** Called after the server committed the change, to refresh the applied view. */
-  onChanged: () => void;
 }
 
 /**
  * Sends the PATCH immediately on selection. Each row owns its mutation, so pending state and
  * errors are per ticket and concurrent updates on different rows do not interfere.
  */
-export function StatusSelect({ ticketId, status, onChanged }: StatusSelectProps) {
+export function StatusSelect({ ticketId, status }: StatusSelectProps) {
   const id = useId();
   const mutation = useUpdateTicketStatus();
-  // The chosen value is shown while the list still holds the status it was chosen from.
-  const [choice, setChoice] = useState<{ from: TicketStatus; to: TicketStatus } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const shown = choice !== null && choice.from === status ? choice.to : status;
+  const error = mutation.isError ? errorMessage(mutation.error, UPDATE_FAILED) : null;
+  // While the PATCH runs the chosen value is shown. Afterwards the list holds the saved ticket (the hook writes it
+  // into the cache), and a failed write simply falls back to the list value.
+  const displayedStatus = mutation.isPending ? mutation.variables.status : status;
 
-  const handleChange = (next: TicketStatus) => {
-    if (next === shown || mutation.isPending) return;
-    setChoice({ from: status, to: next });
-    setError(null);
-    mutation.mutate(
-      { id: ticketId, status: next },
-      {
-        onSuccess: () => onChanged(),
-        onError: (failure) => {
-          setChoice(null);
-          setError(errorMessage(failure, UPDATE_FAILED));
-        },
-      },
-    );
+  const handleChange = (nextStatus: TicketStatus) => {
+    if (nextStatus === displayedStatus || mutation.isPending) return;
+    mutation.mutate({ id: ticketId, status: nextStatus });
   };
 
   return (
@@ -51,7 +38,7 @@ export function StatusSelect({ ticketId, status, onChanged }: StatusSelectProps)
         aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={error ? true : undefined}
         aria-busy={mutation.isPending || undefined}
-        value={shown}
+        value={displayedStatus}
         disabled={mutation.isPending}
         onChange={(event) => handleChange(event.target.value as TicketStatus)}
       >

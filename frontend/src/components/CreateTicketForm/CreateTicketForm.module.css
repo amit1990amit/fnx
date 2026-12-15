@@ -10,16 +10,6 @@
   font-size: 1.125rem;
 }
 
-.field {
-  margin-bottom: 14px;
-}
-
-.label {
-  display: block;
-  margin-bottom: 4px;
-  font-weight: 600;
-}
-
 .input {
   composes: control from '../shared.module.css';
 }
@@ -27,10 +17,6 @@
 .textarea {
   composes: control from '../shared.module.css';
   resize: vertical;
-}
-
-.error {
-  composes: fieldError from '../shared.module.css';
 }
 
 .feedback:empty {

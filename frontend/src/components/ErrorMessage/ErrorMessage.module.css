@@ -1,0 +1,17 @@
+.error {
+  composes: alert from '../shared.module.css';
+  margin: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.error p {
+  margin: 0;
+}
+
+.retry {
+  composes: secondaryButton from '../shared.module.css';
+}

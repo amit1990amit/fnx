@@ -3,6 +3,7 @@ import { useTicketForm } from '../../hooks/useTicketForm';
 import type { Ticket } from '../../interfaces/Ticket';
 import type { TicketFormField } from '../../types/ticketForm';
 import styles from './CreateTicketForm.module.css';
+import { TEXTS } from '../../texts';
 
 interface CreateTicketFormProps {
   onCreated: (ticket: Ticket) => void;
@@ -49,13 +50,13 @@ export function CreateTicketForm({ onCreated }: CreateTicketFormProps) {
   return (
     <section className={styles.panel} aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`} className={styles.heading}>
-        פנייה חדשה
+        {TEXTS.createForm.heading}
       </h2>
       <form onSubmit={form.submit} noValidate>
-        <Field inputId={inputId('title')} label="כותרת" error={form.errors.title}>
+        <Field inputId={inputId('title')} label={TEXTS.createForm.title} error={form.errors.title}>
           <input {...sharedProps('title')} className={styles.input} type="text" autoComplete="off" />
         </Field>
-        <Field inputId={inputId('description')} label="תיאור" error={form.errors.description}>
+        <Field inputId={inputId('description')} label={TEXTS.createForm.description} error={form.errors.description}>
           <textarea {...sharedProps('description')} className={styles.textarea} rows={5} />
         </Field>
         <div aria-live="polite" className={styles.feedback}>
@@ -74,7 +75,7 @@ export function CreateTicketForm({ onCreated }: CreateTicketFormProps) {
           aria-busy={form.pending || undefined}
           onMouseDown={(event) => event.preventDefault()}
         >
-          צור פנייה
+          {TEXTS.createForm.submit}
         </button>
       </form>
     </section>

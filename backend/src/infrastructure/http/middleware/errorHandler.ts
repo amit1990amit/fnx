@@ -2,30 +2,20 @@ import type { ErrorRequestHandler, NextFunction, Request, Response } from 'expre
 import { ValidateError } from '@tsoa/runtime';
 import { TicketNotFoundError } from '../../../errors/TicketNotFoundError';
 import { TicketValidationError } from '../../../errors/TicketValidationError';
-import { VALIDATION_MESSAGES } from '../../../validation/TicketValidation';
+import { ERROR_MESSAGES } from '../../../errors/ErrorMessages';
 import type { ApiErrorCode, ApiErrorDto, ApiFieldErrorsDto } from '../../../dto/ApiErrorDto';
 import { UnsupportedMediaTypeError } from './jsonBody';
 import { getRequestId } from './requestId';
 import type { LogWriter } from './requestLogger';
 
-export const ERROR_MESSAGES = {
-  validation: 'יש לתקן את השדות המסומנים',
-  invalidJson: 'גוף הבקשה אינו JSON תקין',
-  ticketNotFound: 'הפנייה לא נמצאה',
-  notFound: 'הנתיב המבוקש לא נמצא',
-  payloadTooLarge: 'הבקשה גדולה מדי',
-  unsupportedMediaType: 'יש לשלוח את הבקשה בפורמט JSON',
-  internal: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר',
-} as const;
-
 const FIELD_MESSAGES: Record<keyof ApiFieldErrorsDto, string> = {
   // Generated validation only fails a title that is missing or not a string.
-  title: VALIDATION_MESSAGES.titleRequired,
-  description: VALIDATION_MESSAGES.descriptionType,
-  status: VALIDATION_MESSAGES.status,
-  search: VALIDATION_MESSAGES.search,
-  page: VALIDATION_MESSAGES.page,
-  id: VALIDATION_MESSAGES.id,
+  title: ERROR_MESSAGES.fields.titleRequired,
+  description: ERROR_MESSAGES.fields.descriptionType,
+  status: ERROR_MESSAGES.fields.status,
+  search: ERROR_MESSAGES.fields.search,
+  page: ERROR_MESSAGES.fields.page,
+  id: ERROR_MESSAGES.fields.id,
 };
 
 function isKnownField(name: string): name is keyof ApiFieldErrorsDto {
@@ -72,35 +62,35 @@ export function errorHandler(write: LogWriter): ErrorRequestHandler {
       return;
     }
     if (error instanceof ValidateError) {
-      send(res, 400, 'VALIDATION_ERROR', ERROR_MESSAGES.validation, normalizeTsoaFields(error.fields));
+      send(res, 400, 'VALIDATION_ERROR', ERROR_MESSAGES.http.validation, normalizeTsoaFields(error.fields));
       return;
     }
     if (error instanceof TicketValidationError) {
-      send(res, 400, 'VALIDATION_ERROR', ERROR_MESSAGES.validation, error.fieldErrors);
+      send(res, 400, 'VALIDATION_ERROR', ERROR_MESSAGES.http.validation, error.fieldErrors);
       return;
     }
     if (error instanceof TicketNotFoundError) {
-      send(res, 404, 'TICKET_NOT_FOUND', ERROR_MESSAGES.ticketNotFound);
+      send(res, 404, 'TICKET_NOT_FOUND', ERROR_MESSAGES.http.ticketNotFound);
       return;
     }
     if (error instanceof UnsupportedMediaTypeError) {
-      send(res, 415, 'UNSUPPORTED_MEDIA_TYPE', ERROR_MESSAGES.unsupportedMediaType);
+      send(res, 415, 'UNSUPPORTED_MEDIA_TYPE', ERROR_MESSAGES.http.unsupportedMediaType);
       return;
     }
     switch (bodyParserType(error)) {
       case 'entity.parse.failed':
-        send(res, 400, 'INVALID_JSON', ERROR_MESSAGES.invalidJson);
+        send(res, 400, 'INVALID_JSON', ERROR_MESSAGES.http.invalidJson);
         return;
       case 'entity.too.large':
-        send(res, 413, 'PAYLOAD_TOO_LARGE', ERROR_MESSAGES.payloadTooLarge);
+        send(res, 413, 'PAYLOAD_TOO_LARGE', ERROR_MESSAGES.http.payloadTooLarge);
         return;
       case 'charset.unsupported':
       case 'encoding.unsupported':
-        send(res, 415, 'UNSUPPORTED_MEDIA_TYPE', ERROR_MESSAGES.unsupportedMediaType);
+        send(res, 415, 'UNSUPPORTED_MEDIA_TYPE', ERROR_MESSAGES.http.unsupportedMediaType);
         return;
       case 'request.aborted':
       case 'request.size.invalid':
-        send(res, 400, 'INVALID_JSON', ERROR_MESSAGES.invalidJson);
+        send(res, 400, 'INVALID_JSON', ERROR_MESSAGES.http.invalidJson);
         return;
       default:
         break;
@@ -114,10 +104,10 @@ export function errorHandler(write: LogWriter): ErrorRequestHandler {
       errorName: error instanceof Error ? error.name : typeof error,
       errorCode: (error as { code?: unknown } | null)?.code ?? null,
     });
-    send(res, 500, 'INTERNAL_ERROR', ERROR_MESSAGES.internal);
+    send(res, 500, 'INTERNAL_ERROR', ERROR_MESSAGES.http.internal);
   };
 }
 
 export function notFoundHandler(_req: Request, res: Response): void {
-  send(res, 404, 'NOT_FOUND', ERROR_MESSAGES.notFound);
+  send(res, 404, 'NOT_FOUND', ERROR_MESSAGES.http.notFound);
 }

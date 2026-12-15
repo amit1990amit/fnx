@@ -1,6 +1,7 @@
 import type { CreateTicketInput, ListTicketsInput, NewTicket } from '../models/Ticket';
 import { TICKETS_PAGE_SIZE } from '../models/Ticket';
 import { isTicketStatus, type TicketStatus } from '../models/TicketStatus';
+import { ERROR_MESSAGES } from '../errors/ErrorMessages';
 import { TicketValidationError, type TicketFieldErrors } from '../errors/TicketValidationError';
 
 export const TITLE_MIN_LENGTH = 3;
@@ -10,16 +11,7 @@ export const SEARCH_MAX_LENGTH = 200;
 /** Upper bound that keeps OFFSET a small, safe integer. Pages beyond the data still return an empty list. */
 export const MAX_PAGE = 1_000_000;
 
-export const VALIDATION_MESSAGES = {
-  titleRequired: 'יש להזין כותרת',
-  titleLength: 'הכותרת חייבת להכיל בין 3 ל־100 תווים',
-  descriptionType: 'התיאור חייב להיות טקסט',
-  descriptionLength: 'התיאור יכול להכיל עד 2,000 תווים',
-  status: 'יש לבחור סטטוס תקין',
-  search: 'טקסט החיפוש אינו תקין',
-  page: 'מספר העמוד חייב להיות מספר שלם חיובי',
-  id: 'מזהה הפנייה אינו תקין',
-} as const;
+export const VALIDATION_MESSAGES = ERROR_MESSAGES.fields;
 
 const POSITIVE_DECIMAL = /^[1-9][0-9]*$/;
 

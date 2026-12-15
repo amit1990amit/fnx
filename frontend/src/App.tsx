@@ -5,8 +5,7 @@ import { Pagination } from './components/Pagination/Pagination';
 import { TicketSearch } from './components/TicketSearch/TicketSearch';
 import { TicketTable } from './components/TicketTable/TicketTable';
 import { useTicketListView } from './hooks/useTicketListView';
-
-const LOAD_FAILED = 'טעינת הפניות נכשלה';
+import { TEXTS } from './texts';
 
 export function App() {
   const view = useTicketListView();
@@ -15,8 +14,8 @@ export function App() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <h1 className={styles.title}>פניות שירות</h1>
-        <p className={styles.subtitle}>צפייה, פתיחה ועדכון פניות</p>
+        <h1 className={styles.title}>{TEXTS.app.title}</h1>
+        <p className={styles.subtitle}>{TEXTS.app.subtitle}</p>
       </header>
 
       <TicketSearch key={view.searchFormKey} onSearch={view.search} />
@@ -24,23 +23,23 @@ export function App() {
       <div className={styles.layout}>
         <CreateTicketForm onCreated={view.resetAfterCreate} />
 
-        <section className={styles.listPanel} aria-label="רשימת פניות">
+        <section className={styles.listPanel} aria-label={TEXTS.list.label}>
           {view.error !== null && (
             <div className={styles.listError} role="alert">
-              <p>{errorMessage(view.error, LOAD_FAILED)}</p>
+              <p>{errorMessage(view.error, TEXTS.list.loadFailed)}</p>
               <button type="button" className={styles.retry} onClick={view.retry}>
-                נסה שוב
+                {TEXTS.list.retry}
               </button>
             </div>
           )}
           {view.error === null && view.loading && (
             <p className={styles.message} role="status">
-              טוען פניות…
+              {TEXTS.list.loading}
             </p>
           )}
           {view.error === null && isEmpty && (
             <p className={styles.message} role="status">
-              לא נמצאו פניות
+              {TEXTS.list.empty}
             </p>
           )}
           {view.tickets && view.tickets.length > 0 && <TicketTable tickets={view.tickets} onStatusChanged={view.refresh} />}

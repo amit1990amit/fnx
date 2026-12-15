@@ -4,12 +4,13 @@ import type { SearchFilters } from '../../interfaces/TicketListQuery';
 import { STATUS_LABELS } from '../../format';
 import { validateSearch } from '../../validation/searchForm';
 import styles from './TicketSearch.module.css';
+import { TEXTS } from '../../texts';
 
 interface TicketSearchProps {
   onSearch: (filters: SearchFilters) => void;
 }
 
-/** Draft inputs stay local; nothing is requested until "חפש" or Enter. */
+/** Draft inputs stay local; nothing is requested until the search button or Enter. */
 export function TicketSearch({ onSearch }: TicketSearchProps) {
   const id = useId();
   const [search, setSearch] = useState('');
@@ -31,13 +32,13 @@ export function TicketSearch({ onSearch }: TicketSearchProps) {
     <form role="search" className={styles.bar} onSubmit={handleSubmit} noValidate>
       <div className={styles.searchField}>
         <label htmlFor={`${id}-search`} className="visually-hidden">
-          חיפוש בכותרת
+          {TEXTS.search.label}
         </label>
         <input
           id={`${id}-search`}
           type="search"
           className={styles.input}
-          placeholder="חיפוש בכותרת"
+          placeholder={TEXTS.search.placeholder}
           value={search}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
@@ -53,7 +54,7 @@ export function TicketSearch({ onSearch }: TicketSearchProps) {
         )}
       </div>
       <label htmlFor={`${id}-status`} className="visually-hidden">
-        סינון לפי סטטוס
+        {TEXTS.search.statusLabel}
       </label>
       <select
         id={`${id}-status`}
@@ -61,7 +62,7 @@ export function TicketSearch({ onSearch }: TicketSearchProps) {
         value={status}
         onChange={(event) => setStatus(event.target.value as TicketStatus | '')}
       >
-        <option value="">כל הסטטוסים</option>
+        <option value="">{TEXTS.search.allStatuses}</option>
         {TICKET_STATUSES.map((value) => (
           <option key={value} value={value}>
             {STATUS_LABELS[value]}
@@ -69,7 +70,7 @@ export function TicketSearch({ onSearch }: TicketSearchProps) {
         ))}
       </select>
       <button type="submit" className={styles.button}>
-        חפש
+        {TEXTS.search.submit}
       </button>
     </form>
   );

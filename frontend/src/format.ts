@@ -1,9 +1,10 @@
 import type { TicketStatus } from './enums/TicketStatus';
+import { TEXTS } from './texts';
 
 export const STATUS_LABELS: Record<TicketStatus, string> = {
-  open: 'פתוחה',
-  in_progress: 'בטיפול',
-  closed: 'סגורה',
+  open: TEXTS.status.open,
+  in_progress: TEXTS.status.in_progress,
+  closed: TEXTS.status.closed,
 };
 
 const dateParts = new Intl.DateTimeFormat('en-GB', {
@@ -21,5 +22,5 @@ export function formatDate(iso: string): string {
 }
 
 export function displayDescription(description: string | null): string {
-  return description === null || description.trim() === '' ? '—' : description;
+  return description === null || description.trim() === '' ? TEXTS.table.emptyDescription : description;
 }

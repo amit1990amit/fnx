@@ -5,10 +5,11 @@ import type { Ticket } from '../interfaces/Ticket';
 import type { TicketFormErrors, TicketFormField, TicketFormValues } from '../types/ticketForm';
 import { FIELD_VALIDATORS, TICKET_FORM_FIELDS, validateTicketForm } from '../validation/ticketForm';
 import { useCreateTicket } from './useTickets';
+import { TEXTS } from '../texts';
 
-const CREATE_FAILED = 'יצירת הפנייה נכשלה. הנתונים נשמרו בטופס וניתן לנסות שוב';
-const CREATE_UNCERTAIN = 'לא התקבל אישור מהשרת. ייתכן שהפנייה נשמרה: בדקו ברשימה לפני שליחה חוזרת';
-const CREATED = 'הפנייה נוצרה בהצלחה';
+const CREATE_FAILED = TEXTS.createForm.failed;
+const CREATE_UNCERTAIN = TEXTS.createForm.uncertain;
+const CREATED = TEXTS.createForm.created;
 
 const EMPTY: TicketFormValues = { title: '', description: '' };
 

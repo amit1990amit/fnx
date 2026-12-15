@@ -104,6 +104,9 @@ services:
       target: runtime
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    # Per-environment runtime config without a rebuild (see README):
+    # volumes:
+    #   - ./deploy/<env>/env.js:/usr/share/nginx/html/environment/env.js:ro
     depends_on:
       backend:
         condition: service_healthy

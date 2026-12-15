@@ -30,7 +30,7 @@ Review against AGENTS.md rules that tests cannot catch. Do not re-verify behavio
 
 ### 3. Design simplicity
 - Validation lives in `validation/` (backend and frontend), not scattered in controllers/components.
-- Single fetch wrapper in `frontend/src/api/httpClient.ts`; frontend does not import backend code.
+- Single axios instance in `frontend/src/utils/httpClient.ts`; frontend does not import backend code.
 - No mapper layer, generic base repository, Redux, extra DI framework, prebuilt UI library, Koa/NestJS.
 - Error handler registered last; domain errors translated only at the HTTP boundary.
 

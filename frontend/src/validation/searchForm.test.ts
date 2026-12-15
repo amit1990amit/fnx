@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SEARCH_MAX_LENGTH, SEARCH_MESSAGES, validateSearch } from './searchForm';
+import { SEARCH_MAX_LENGTH, SEARCH_MESSAGES } from '../constants/searchForm';
+import { validateSearch } from './searchForm';
 
 describe('validateSearch', () => {
   it('allows empty, blank and short partial searches', () => {

@@ -10,10 +10,10 @@ import { TicketValidationError } from '../errors/TicketValidationError';
 import type { TicketFieldErrors } from '../types/ticketFields';
 import type { NormalizedListQuery } from '../interfaces/NormalizedListQuery';
 
-export const TITLE_MIN_LENGTH = 3;
-export const TITLE_MAX_LENGTH = 100;
-export const DESCRIPTION_MAX_LENGTH = 2000;
-export const SEARCH_MAX_LENGTH = 200;
+const TITLE_MIN_LENGTH = 3;
+const TITLE_MAX_LENGTH = 100;
+const DESCRIPTION_MAX_LENGTH = 2000;
+const SEARCH_MAX_LENGTH = 200;
 /** Upper bound that keeps OFFSET a small, safe integer. Pages beyond the data still return an empty list. */
 export const MAX_PAGE = 1_000_000;
 

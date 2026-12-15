@@ -3,16 +3,12 @@ import { ApiError } from '../classes/ApiError';
 import { isUncertainFailure } from '../functions/apiErrors';
 import { ApiErrorKind } from '../enums/ApiErrorKind';
 import type { Ticket } from '../interfaces/Ticket';
-import type { FieldElement, TicketFormErrors, TicketFormField, TicketFormValues } from '../types/ticketForm';
-import { FIELD_VALIDATORS, TICKET_FORM_FIELDS, validateTicketForm } from '../validation/ticketForm';
+import type { FieldElement, TicketFormErrors, TicketFormField, TicketFormInputs, TicketFormValues } from '../types/ticketForm';
+import { INITIAL_FORM_VALUES, TICKET_FORM_FIELDS } from '../constants/ticketForm';
+import { FIELD_VALIDATORS } from '../constants/fieldValidators';
+import { validateTicketForm } from '../validation/ticketForm';
 import { useCreateTicket } from './useTickets';
 import { TEXTS } from '../lang/heb';
-
-const CREATE_FAILED = TEXTS.createForm.failed;
-const CREATE_UNCERTAIN = TEXTS.createForm.uncertain;
-const CREATED = TEXTS.createForm.created;
-
-const INITIAL_FORM_VALUES: TicketFormValues = { title: '', description: '' };
 
 /**
  * State and rules of the creation form: validation on blur and submit, revalidation of invalid
@@ -27,7 +23,7 @@ export function useTicketForm(onCreated: (ticket: Ticket) => void) {
   const [notice, setNotice] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
   const latestValuesRef = useRef<TicketFormValues>(INITIAL_FORM_VALUES);
-  const inputRefs = useRef<Partial<Record<TicketFormField, FieldElement | null>>>({});
+  const inputRefs = useRef<TicketFormInputs>({});
   // A server field error stays only while the field still holds the value that was submitted.
   const serverErrorValuesRef = useRef<Partial<TicketFormValues>>({});
 
@@ -79,9 +75,9 @@ export function useTicketForm(onCreated: (ticket: Ticket) => void) {
     if (error instanceof ApiError && error.kind === ApiErrorKind.Http) {
       applyServerErrors(error, submittedValues);
     } else if (isUncertainFailure(error)) {
-      setFormError(CREATE_UNCERTAIN);
+      setFormError(TEXTS.createForm.uncertain);
     } else {
-      setFormError(CREATE_FAILED);
+      setFormError(TEXTS.createForm.failed);
     }
   };
 
@@ -104,7 +100,7 @@ export function useTicketForm(onCreated: (ticket: Ticket) => void) {
       onSuccess: (ticket) => {
         updateValues(INITIAL_FORM_VALUES);
         setErrors({});
-        setNotice(CREATED);
+        setNotice(TEXTS.createForm.created);
         onCreated(ticket);
       },
       onError: (error) => handleCreateError(error, submittedValues),

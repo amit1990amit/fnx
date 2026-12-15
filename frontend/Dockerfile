@@ -6,6 +6,7 @@ RUN npm ci --no-audit --no-fund
 FROM deps AS build
 COPY tsconfig.json vite.config.ts index.html ./
 COPY src ./src
+COPY public ./public
 RUN npm run build
 
 # Used by compose.test.yaml: lint, typecheck and component tests (the shared contract is mounted at /contracts).

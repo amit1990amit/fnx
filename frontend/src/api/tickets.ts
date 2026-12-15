@@ -2,34 +2,26 @@
 import type { TicketStatus } from '../enums/TicketStatus';
 import { isTicketStatus } from '../functions/ticketStatus';
 import { isPositiveSafeInteger } from '../functions/numbers';
-import type { CreateTicketRequest, ListTicketsRequest, Ticket, TicketPage, UpdateTicketStatusRequest } from '../interfaces/Ticket';
+import type { CreateTicketRequest, Ticket, TicketPage, UpdateTicketStatusRequest } from '../interfaces/Ticket';
+import { toListRequest } from '../functions/ticketList';
 import type { TicketListQuery } from '../interfaces/TicketListQuery';
-import { requestJson } from './httpClient';
-import { parseTicket, parseTicketPage } from './ticketParsers';
-
-const TICKETS_PATH = '/api/tickets';
-const SEARCH_PATH = `${TICKETS_PATH}/search`;
-const STATUS_PATH = `${TICKETS_PATH}/status`;
-
-/** Builds the list body from the applied query; blank search and "all statuses" are omitted. */
-export function toListRequest(query: TicketListQuery): ListTicketsRequest {
-  const body: ListTicketsRequest = { page: query.page };
-  if (query.search.trim() !== '') body.search = query.search;
-  if (query.status !== null) body.status = query.status;
-  return body;
-}
+import { httpClient } from '../utils/httpClient';
+import { ENV } from '../environment/env';
 
 export async function fetchTickets(query: TicketListQuery, signal?: AbortSignal): Promise<TicketPage> {
   if (!isPositiveSafeInteger(query.page)) throw new Error('Invalid page');
-  return requestJson(SEARCH_PATH, { method: 'POST', body: toListRequest(query), signal, parse: parseTicketPage });
+  const response = await httpClient.post<TicketPage>(ENV.TICKETS_SEARCH_PATH, toListRequest(query), { signal });
+  return response.data;
 }
 
 export async function createTicket(input: CreateTicketRequest): Promise<Ticket> {
-  return requestJson(TICKETS_PATH, { method: 'POST', body: input, parse: parseTicket });
+  const response = await httpClient.post<Ticket>(ENV.TICKETS_PATH, input);
+  return response.data;
 }
 
 export async function updateTicketStatus(id: number, status: TicketStatus): Promise<Ticket> {
   if (!isPositiveSafeInteger(id) || !isTicketStatus(status)) throw new Error('Invalid status update');
   const body: UpdateTicketStatusRequest = { id, status };
-  return requestJson(STATUS_PATH, { method: 'PATCH', body, parse: parseTicket });
+  const response = await httpClient.patch<Ticket>(ENV.TICKETS_STATUS_PATH, body);
+  return response.data;
 }

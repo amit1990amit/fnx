@@ -40,6 +40,20 @@ docker compose up -d       # הפעלה מחדש. הנתונים וה־seed לא
 
 > ⚠️ **איפוס הרסני:** `docker compose down -v` מוחק את ה־volume ואת **כל** הפניות, כולל פניות שנוצרו ידנית. בהפעלה הבאה ייווצרו שוב 25 פניות הדמו. האפליקציה עצמה אף פעם לא מוחקת נתונים.
 
+### הגדרות לפי סביבה (env.js)
+
+ה־frontend קורא הגדרות בזמן ריצה מהקובץ [frontend/public/environment/env.js](frontend/public/environment/env.js). הקובץ לא נכנס ל־bundle: `index.html` טוען אותו לפני האפליקציה, הוא מגדיר `window.__ENV__`, ו־[frontend/src/environment/env.ts](frontend/src/environment/env.ts) בודק אותו בעלייה ונכשל עם שם המפתח החסר. לכן image אחד משרת את כל הסביבות, ובכל deploy מחליפים רק את הקובץ. Nginx מגיש אותו עם `Cache-Control: no-store`, כך שערך חדש נקלט בטעינה הבאה של הדף.
+
+החלפה ב־Compose:
+
+```yaml
+  web:
+    volumes:
+      - ./deploy/staging/env.js:/usr/share/nginx/html/environment/env.js:ro
+```
+
+ב־GitOps (למשל Kubernetes) שומרים `env.js` לכל סביבה ב־repo של ה־deploy, יוצרים ממנו ConfigMap ומרכיבים אותו לאותו נתיב עם `subPath: env.js`. בקובץ הזה שמים רק ערכים ציבוריים: כל דפדפן יכול לקרוא אותו, ולכן אסור לשים בו סודות.
+
 ## מבנה
 
 ```
@@ -73,7 +87,7 @@ e2e/tests/              תרחישי Playwright
 - **שכבות.** ‏controller ← service ← ממשק repository ← מימוש TypeORM. ה־service לא מכיר HTTP ולא מכיר את מסד הנתונים, ולכן נבדק עם repository מזויף. התלויות מוזרקות בבנאי מתוך composition root קטן (`infrastructure/di/ioc.ts`), ונוצר controller חדש לכל בקשה.
 - **שגיאות.** middleware אחד ב־Express מתרגם את כל הכשלים ל־`{code, message, fieldErrors?}` עם הודעות בעברית. שגיאה בלתי צפויה נרשמת בלוג פעם אחת עם request ID, בלי SQL, stack או תוכן הבקשה.
 - **מסד נתונים.** הסכמה נוצרת רק ב־migrations (`synchronize` כבוי). המסד מוגדר ב־utf8mb4, יש אינדקס על `(created_at, id)` והמיון הוא `created_at DESC, id DESC`. מחרוזת החיפוש עוברת escape, כך ש־`%`, `_` ו־`\` נחשבים לתווים רגילים. ה־seed רץ בטרנזקציה יחד עם סמן שנשמר במסד, ולכן לא משכפל נתונים ולא מאפס אותם.
-- **צד לקוח.** הטיוטה של החיפוש מופרדת מהשאילתה שהופעלה. מפתח הרשימה ב־cache הוא `[search, status, page]`. ה־AbortSignal מועבר ל־fetch, כך שתשובה ישנה לא דורסת חיפוש חדש. ‏mutations לא מנסות שוב אוטומטית. שינוי סטטוס מנוהל בכל שורה בנפרד ומבוטל בכשל. אחרי כל כתיבה מוצלחת הרשימה הנוכחית נטענת מחדש.
+- **צד לקוח.** הטיוטה של החיפוש מופרדת מהשאילתה שהופעלה. מפתח הרשימה ב־cache הוא `[search, status, page]`. ה־AbortSignal מועבר ל־axios instance ‏(`frontend/src/utils/httpClient.ts`), כך שתשובה ישנה לא דורסת חיפוש חדש. ‏mutations לא מנסות שוב אוטומטית. שינוי סטטוס מנוהל בכל שורה בנפרד ומבוטל בכשל. אחרי כל כתיבה מוצלחת הרשימה הנוכחית נטענת מחדש.
 - **אימות בשני הצדדים.** אותם כללים ואותן הודעות בדפדפן ובשרת. [contracts/validation-cases.json](contracts/validation-cases.json) מריץ את אותם מקרים מול הוולידטור בדפדפן ומול ה־API.
 
 ## דוגמאות API

@@ -7,8 +7,6 @@ import styles from './StatusSelect.module.css';
 import { TEXTS } from '../../lang/heb';
 import type { StatusSelectProps } from '../../interfaces/StatusSelectProps';
 
-const UPDATE_FAILED = TEXTS.status.updateFailed;
-
 /**
  * Sends the PATCH immediately on selection. Each row owns its mutation, so pending state and
  * errors are per ticket and concurrent updates on different rows do not interfere.
@@ -16,7 +14,7 @@ const UPDATE_FAILED = TEXTS.status.updateFailed;
 export function StatusSelect({ ticketId, status }: StatusSelectProps) {
   const id = useId();
   const mutation = useUpdateTicketStatus();
-  const error = mutation.isError ? errorMessage(mutation.error, UPDATE_FAILED) : null;
+  const error = mutation.isError ? errorMessage(mutation.error, TEXTS.status.updateFailed) : null;
   // While the PATCH runs the chosen value is shown. Afterwards the list holds the saved ticket (the hook writes it
   // into the cache), and a failed write simply falls back to the list value.
   const displayedStatus = mutation.isPending ? mutation.variables.status : status;

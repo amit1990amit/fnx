@@ -2,15 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { createTicket, fetchTickets, updateTicketStatus } from '../api/tickets';
 import type { Ticket, TicketPage, UpdateTicketStatusRequest } from '../interfaces/Ticket';
 import type { TicketListQuery } from '../interfaces/TicketListQuery';
-import type { TicketListKey } from '../types/queryKeys';
-import { listQueryOf } from '../functions/queryKeys';
-
-export const ticketKeys = {
-  all: ['tickets'] as const,
-  lists: () => ['tickets', 'list'] as const,
-  // The fields are copied so that no extra property of the caller's object can end up in the key.
-  list: ({ search, status, page }: TicketListQuery): TicketListKey => ['tickets', 'list', { search, status, page }],
-};
+import { listAllowsStatus, ticketKeys } from '../functions/queryKeys';
+import { replaceTicket } from '../functions/ticketList';
 
 /**
  * Reads one page for the applied query. The AbortSignal is forwarded, so a superseded read is
@@ -57,12 +50,9 @@ export function useUpdateTicketStatus() {
       queryClient.setQueriesData<TicketPage>(
         {
           queryKey: ticketKeys.lists(),
-          predicate: (query) => {
-            const { status } = listQueryOf(query.queryKey);
-            return query.isActive() || status === null || status === saved.status;
-          },
+          predicate: (query) => query.isActive() || listAllowsStatus(query.queryKey, saved.status),
         },
-        (page) => page && { ...page, items: page.items.map((ticket) => (ticket.id === saved.id ? saved : ticket)) },
+        (page) => page && replaceTicket(page, saved),
       );
       // Not awaited: the selector is released when the write settles, not when the refresh does.
       void queryClient.invalidateQueries({ queryKey: ticketKeys.lists() });

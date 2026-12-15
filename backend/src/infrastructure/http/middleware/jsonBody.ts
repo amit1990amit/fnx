@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type RequestHandler, type Res
 import { UnsupportedMediaTypeError } from '../../../classes/UnsupportedMediaTypeError';
 import { hasBody } from '../../../functions/httpRequest';
 
-export const JSON_BODY_LIMIT = '16kb';
+const JSON_BODY_LIMIT = '16kb';
 
 /** Rejects non-JSON bodies with 415 before parsing, then parses JSON with a size limit. */
 export function jsonBody(): RequestHandler[] {

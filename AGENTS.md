@@ -64,20 +64,23 @@ Use React, Vite, TanStack Query v5 and CSS Modules. Use flat folders directly un
 | Path | Responsibility |
 | --- | --- |
 | main.tsx, App.tsx | Providers and page composition. |
-| api/ | The HTTP boundary only: build requests, send them, check response shapes and classify failures. httpClient.ts is the one fetch wrapper. tickets.ts holds the typed ticket requests and ticketParsers.ts the runtime checks of success bodies (no backend imports). No screen rules or display calculations. Failure classification helpers live in functions/apiErrors.ts and ApiError in classes/. |
+| api/ | The ticket requests only: tickets.ts builds the typed requests and sends them through the shared axios instance, typing success bodies with axios generics (no backend imports). No screen rules or display calculations. |
+| environment/ | env.ts exports ENV, the runtime configuration checked by functions/env.ts. Its values come from public/environment/env.js, which index.html loads before the bundle and deploy tooling replaces per environment; public values only. |
+| utils/ | httpClient.ts is the one axios instance: JSON headers, timeout and interceptors that classify failures. Its helpers live in functions/http.ts and functions/apiErrors.ts, ApiError in classes/. |
 | enums/ | TicketStatus.ts and ApiErrorKind.ts as `as const` objects with a derived union type, so values stay the JSON strings. |
-| interfaces/ | Object shapes: API types aligned with OpenAPI (Ticket.ts), the list query (TicketListQuery.ts) and RequestOptions.ts. Component props live here too, one `<Component>Props.ts` per component, imported by the component. |
-| types/ | Type aliases and unions: http.ts, ticketForm.ts and queryKeys.ts. Hooks and components declare no local type aliases. |
-| functions/ | Helper functions grouped by topic: apiErrors.ts, responseShape.ts, numbers.ts, ticketStatus.ts, format.ts (date and description display), codePoints.ts, aria.ts, ticketList.ts (page count, query comparison) and queryKeys.ts. Components, hooks and api files import them and declare no module-level helpers. |
+| interfaces/ | Object shapes: API types aligned with OpenAPI (Ticket.ts), the list query (TicketListQuery.ts) and the runtime configuration (RuntimeEnv.ts). Component props live here too, one `<Component>Props.ts` per component, imported by the component. |
+| types/ | Type aliases and unions: http.ts, ticketForm.ts, queryKeys.ts and global.d.ts (window.__ENV__). Hooks and components declare no local type aliases. |
+| functions/ | Helper functions grouped by topic: apiErrors.ts, http.ts (axios instance helpers), env.ts (runtime configuration check), numbers.ts, ticketStatus.ts, format.ts (date and description display), codePoints.ts, aria.ts, ticketList.ts (page count, query comparison, empty-page fallback, replacing a saved ticket in a page, list request body), queryClient.ts (query client defaults), queryKeys.ts (query key builders and cached list matching) and validationContract.ts (shared validation contract test input). Components, hooks and api files import them and declare no module-level helpers. |
 | classes/ | Helper classes, one per file: ApiError.ts. |
 | hooks/ | List queries and mutations (useTickets.ts), list screen state (useTicketListView.ts) and creation form state (useTicketForm.ts). |
 | components/ | PageHeader, TicketSearch, TicketList, TicketTable, StatusSelect, Pagination, CreateTicketForm, FormField and ErrorMessage each get a folder with component, CSS module and tests. TicketList is the list panel (error, loading and empty states, table and paging). TicketTableHeader and TicketTableItem are internal parts of TicketTable: they live in its folder, share its CSS module and are tested through it. |
 | validation/ | Pure form validation and boundary tests. |
+| constants/ | Fixed values, one file per topic: ticketForm.ts (title and description limits, messages, field order, empty form), searchForm.ts (search limit and message), ticketList.ts (initial list query), http.ts (request timeout) and fieldValidators.ts (field-to-validator map). |
 | format.ts | Hebrew status labels. Date and description formatting live in functions/format.ts. |
 
 Keep compose.yaml, README.md, .env.example and this guide at the root. Put browser scenarios in e2e/. Colocate unit tests with source. Avoid generic base repositories, Redux and extra services for this screen.
 
-- Keep draft filters and form state local. Use a list key containing applied search, status and page. Forward the query AbortSignal to fetch. Cancel obsolete reads and invalidate ticket lists after successful writes, including creation when already on unfiltered page 1. Keep pending status per ID. Disable automatic mutation retries.
+- Keep draft filters and form state local. Use a list key containing applied search, status and page. Forward the query AbortSignal to the axios request. Cancel obsolete reads and invalidate ticket lists after successful writes, including creation when already on unfiltered page 1. Keep pending status per ID. Disable automatic mutation retries.
 - Work in order through infrastructure and seed, API and integration tests, UI and interaction tests, then browser checks and documentation. At each stage briefly explain changed files, why the approach fits, how to verify it and any remaining issue. Continue when checks pass.
 
 ## Product contract
@@ -140,7 +143,7 @@ Example HTTP 400 response
 
 - Normalize tsoa paths to public field names. Include fieldErrors only for known fields. Map invalid input to 400 VALIDATION_ERROR, malformed JSON to 400 INVALID_JSON, missing tickets to 404 TICKET_NOT_FOUND, oversized bodies to 413 PAYLOAD_TOO_LARGE, unsupported media types to 415 UNSUPPORTED_MEDIA_TYPE and unexpected failures to 500 INTERNAL_ERROR. Document applicable responses in OpenAPI.
 - Log unexpected failures once with a request ID and sanitized context. Return a safe Hebrew message without internal details.
-- In frontend/src/api/httpClient.ts use one fetch wrapper to check response.ok, parse error bodies defensively and classify HTTP, network, timeout and invalid-response failures. Ignore superseded requests. Show a Hebrew fallback for unrecognized responses. Never display raw HTML or exception text.
+- In frontend/src/utils/httpClient.ts use one axios instance whose interceptors parse error bodies defensively and classify HTTP, network, timeout and invalid-response failures. Ignore superseded requests. Show a Hebrew fallback for unrecognized responses. Never display raw HTML or exception text.
 - Keep error state local to the affected list, form or row. Attach server field errors to the matching inputs even if client checks passed. Show unmapped errors in the relevant section. Ignore stale field errors for values edited since submission. Always release pending controls when the active request settles. Never automatically replay writes after ambiguous network failures.
 
 ### Interaction rules

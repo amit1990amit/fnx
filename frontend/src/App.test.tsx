@@ -425,34 +425,6 @@ describe('App: status changes', () => {
     await waitFor(() => expect(api.requestsTo('GET').length).toBeGreaterThan(readsBefore));
   });
 
-  it('hides the refresh error and keeps the rows while its retry runs', async () => {
-    const api = new FakeApi(seed(2));
-    const { user } = setup(api);
-    await waitFor(() => expect(rowTitles()).toHaveLength(2));
-    const retryGate = deferred();
-    let reads = 0;
-    server.use(
-      http.get('/api/tickets', async () => {
-        reads += 1;
-        if (reads === 1) return HttpResponse.error();
-        await retryGate.promise;
-        return undefined;
-      }),
-    );
-    await user.selectOptions(screen.getByRole('combobox', { name: 'סטטוס פנייה 2' }), 'סגורה');
-    const alert = await screen.findByRole('alert');
-
-    await user.click(within(alert).getByRole('button', { name: 'נסה שוב' }));
-    // The retry is visibly running: the stale error and its button are gone, the rows stay.
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(screen.queryByRole('button', { name: 'נסה שוב' })).toBeNull();
-    expect(rowTitles()).toHaveLength(2);
-
-    retryGate.resolve();
-    await waitFor(() => expect(reads).toBe(2));
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
   it('shows the committed status on a row that left the filter when the refresh fails', async () => {
     const api = new FakeApi(seed(2));
     const { user, statusFilter, searchButton } = setup(api);

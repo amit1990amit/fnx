@@ -27,8 +27,9 @@ describe('CreateTicketForm', () => {
     await user.paste('x'.repeat(2001));
     await user.click(submit);
 
+    // waitFor: under CPU load the submit errors can render after user.click() resolves; a direct expect was flaky.
+    await waitFor(() => expect(title).toHaveAttribute('aria-invalid', 'true'));
     expect(api.requests).toHaveLength(0);
-    expect(title).toHaveAttribute('aria-invalid', 'true');
     expect(description).toHaveAttribute('aria-invalid', 'true');
     expect(title).toHaveAccessibleDescription(MESSAGES.titleLength);
     expect(description).toHaveAccessibleDescription(MESSAGES.descriptionLength);
@@ -39,7 +40,8 @@ describe('CreateTicketForm', () => {
     const { user, title, description } = setup();
     await user.click(title);
     await user.tab();
-    expect(title).toHaveAccessibleDescription(MESSAGES.titleRequired);
+    // waitFor: under CPU load the blur error can render after user.tab() resolves; a direct expect was flaky.
+    await waitFor(() => expect(title).toHaveAccessibleDescription(MESSAGES.titleRequired));
 
     await user.click(description);
     await user.paste('x'.repeat(2001));
@@ -67,7 +69,8 @@ describe('CreateTicketForm', () => {
     await user.type(title, 'abc');
     await user.dblClick(submit);
     await user.keyboard('{Enter}');
-    expect(submit).toBeDisabled();
+    // waitFor: TanStack Query publishes isPending on a later tick, so a direct expect failed under CPU load.
+    await waitFor(() => expect(submit).toBeDisabled());
     gate.resolve();
     await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
     expect(posts).toBe(1);

@@ -92,7 +92,7 @@ curl -X POST http://localhost:8080/api/tickets -H "Content-Type: application/jso
 # 400 {"code":"VALIDATION_ERROR","message":"יש לתקן את השדות המסומנים","fieldErrors":{"title":"הכותרת חייבת להכיל בין 3 ל־100 תווים"}}
 ```
 
-קודי שגיאה: `VALIDATION_ERROR` (400), `INVALID_JSON` (400), `TICKET_NOT_FOUND` (404), `PAYLOAD_TOO_LARGE` (413, מעל 16KB), `UNSUPPORTED_MEDIA_TYPE` (415), `INTERNAL_ERROR` (500). דרך Nginx יכול להגיע גם `RATE_LIMITED` (429), באותו פורמט JSON.
+קודי שגיאה: `VALIDATION_ERROR` (400), `INVALID_JSON` (400), `TICKET_NOT_FOUND` (404), `PAYLOAD_TOO_LARGE` (413, מעל 16KB), `UNSUPPORTED_MEDIA_TYPE` (415), `INTERNAL_ERROR` (500).
 
 ## בדיקות
 
@@ -149,7 +149,7 @@ docker run --rm -v "$PWD/backend:/repo:ro" -w /repo node:24.24.0-alpine npx -y f
 | A03 Supply chain | lockfiles, ‏`npm ci`, גרסאות מוצמדות ו־images מוצמדים לפי tag. ‏`npm audit` (14/12/2026): ‏frontend ו־e2e ‏0 ממצאים | ‏backend: ‏5 ממצאי moderate, מתוכם 3 ב־runtime: ‏typeorm 0.3.31 → glob/minimatch (‏GHSA-3g3m-2fjr-6pw4, ‏GHSA-c6wh-w8c3-cv3g, ‏GHSA-g3hv-75wg-m249, ‏GHSA-c859-jr93-m5j4). נתיב ה־glob לא מופעל, כי entities ו־migrations מוגדרים כמחלקות ולא כתבניות נתיב. השאר ב־@tsoa/cli (כולל ts-deepmerge, ‏GHSA-87mf-gv2c-c62c), כלי build שלא נכלל ב־image. התיקון זמין רק ב־typeorm 1.x או ב־@tsoa/cli 7 RC, שינויים שוברים שלא בוצעו. אין הצמדה לפי digest |
 | A04 Cryptography | אין סודות בקוד או בבנדל. ערכי הדמו מוגדרים ב־compose ונועדו לשימוש מקומי בלבד | HTTP בלבד. לפני כל שימוש מרוחק נדרש TLS |
 | A05 Injection | כל ערכי ה־SQL נשלחים כפרמטרים, ה־LIKE עובר escape, המיון קבוע בשרת, React מציג טקסט בלבד | — |
-| A06 Insecure design | גוף בקשה עד 16KB, ‏`pageSize` קבוע 10, תקרה למספר עמוד, אימות בשרת, מניעת שליחה כפולה. ‏rate limiting ב־Nginx על `/api/`: בערך 10 בקשות בשנייה לכל כתובת IP, עם burst של 40. בקשה עודפת מקבלת 429 ‏`RATE_LIMITED` | המגבלה היא לפי IP. מאחורי Docker Desktop כל הבקשות מגיעות מאותה כתובת, ולכן זו הגנה בסיסית מפני הצפה ולא הפרדה בין לקוחות |
+| A06 Insecure design | גוף בקשה עד 16KB, ‏`pageSize` קבוע 10, תקרה למספר עמוד, אימות בשרת, מניעת שליחה כפולה | אין הגבלת קצב (rate limiting). לפני שימוש מחוץ למחשב המקומי צריך להוסיף אחת |
 | A07 Authentication | לא נדרש במטלה | אין בידוד בין משתמשים. אסור לפרסום ציבורי |
 | A08 Integrity | migrations ו־seed נבדקים בבדיקות. שדות שהשרת מנהל (`id`, `status`, `created_at`) נדחים ביצירה | — |
 | A09 Logging | שורת JSON לכל בקשה: request ID, ‏route, ‏status ומשך. שגיאות נרשמות בלי תוכן הבקשה, בלי טקסט החיפוש ובלי פרטי התחברות. הלוג של TypeORM כבוי (הוא כתב פרמטרים) | אין התראות חיצוניות |

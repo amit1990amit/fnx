@@ -6,6 +6,7 @@
 import { ApiErrorKind } from '../enums/ApiErrorKind';
 import type { RequestOptions } from '../interfaces/RequestOptions';
 import type { FieldErrors } from '../types/http';
+import { TEXTS } from '../texts';
 
 const MAX_SERVER_TEXT = 300;
 
@@ -23,12 +24,7 @@ export class ApiError extends Error {
   }
 }
 
-export const FALLBACK_MESSAGES = {
-  network: 'לא ניתן להתחבר לשרת. בדקו את החיבור ונסו שוב',
-  timeout: 'השרת לא הגיב בזמן. נסו שוב',
-  invalidResponse: 'התקבלה תשובה לא צפויה מהשרת',
-  http: 'אירעה שגיאה בשרת. נסו שוב מאוחר יותר',
-} as const;
+export const FALLBACK_MESSAGES = TEXTS.httpErrors;
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 

@@ -4,8 +4,9 @@ import { TICKET_STATUSES, type TicketStatus } from '../../enums/TicketStatus';
 import { STATUS_LABELS } from '../../format';
 import { useUpdateTicketStatus } from '../../hooks/useTickets';
 import styles from './StatusSelect.module.css';
+import { TEXTS } from '../../texts';
 
-const UPDATE_FAILED = 'עדכון הסטטוס נכשל. הסטטוס הקודם הוחזר';
+const UPDATE_FAILED = TEXTS.status.updateFailed;
 
 interface StatusSelectProps {
   ticketId: number;
@@ -46,7 +47,7 @@ export function StatusSelect({ ticketId, status, onChanged }: StatusSelectProps)
     <div className={styles.wrapper}>
       <select
         className={styles.select}
-        aria-label={`סטטוס פנייה ${ticketId}`}
+        aria-label={TEXTS.status.selectLabel(ticketId)}
         aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={error ? true : undefined}
         aria-busy={mutation.isPending || undefined}

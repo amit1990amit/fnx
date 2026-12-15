@@ -1,15 +1,16 @@
 /* Mirrors backend/src/validation/TicketValidation.ts. The server re-checks everything. */
 import type { TicketFormErrors, TicketFormField, TicketFormValues } from '../types/ticketForm';
 import { countCodePoints } from './codePoints';
+import { TEXTS } from '../texts';
 
 export const TITLE_MIN_LENGTH = 3;
 export const TITLE_MAX_LENGTH = 100;
 export const DESCRIPTION_MAX_LENGTH = 2000;
 
 export const MESSAGES = {
-  titleRequired: 'יש להזין כותרת',
-  titleLength: 'הכותרת חייבת להכיל בין 3 ל־100 תווים',
-  descriptionLength: 'התיאור יכול להכיל עד 2,000 תווים',
+  titleRequired: TEXTS.createForm.titleRequired,
+  titleLength: TEXTS.createForm.titleLength,
+  descriptionLength: TEXTS.createForm.descriptionLength,
 } as const;
 
 /** Form fields in display order, used for focusing the first invalid one. */

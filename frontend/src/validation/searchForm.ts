@@ -1,10 +1,11 @@
 /* Mirrors the search limit in backend/src/validation/TicketValidation.ts. The server re-checks it. */
 import { countCodePoints } from './codePoints';
+import { TEXTS } from '../texts';
 
 export const SEARCH_MAX_LENGTH = 200;
 
 export const SEARCH_MESSAGES = {
-  tooLong: 'טקסט החיפוש ארוך מדי (עד 200 תווים)',
+  tooLong: TEXTS.search.tooLong,
 } as const;
 
 /** Empty and short searches are allowed; only the raw length in code points is limited. */

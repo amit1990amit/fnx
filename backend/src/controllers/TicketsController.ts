@@ -14,6 +14,7 @@ import {
   Tags,
 } from '@tsoa/runtime';
 import type { ApiErrorDto } from '../dto/ApiErrorDto';
+import { ERROR_MESSAGES } from '../errors/ErrorMessages';
 import type { CreateTicketDto } from '../dto/CreateTicketDto';
 import type { ListTicketsQueryDto } from '../dto/ListTicketsQueryDto';
 import type { TicketPageDto } from '../dto/TicketPageDto';
@@ -48,10 +49,10 @@ export class TicketsController extends Controller {
   @Get()
   @Response<ApiErrorDto>(400, 'Invalid query: unknown or repeated key, bad page, status or search', {
     code: 'VALIDATION_ERROR',
-    message: 'יש לתקן את השדות המסומנים',
-    fieldErrors: { page: 'מספר העמוד חייב להיות מספר שלם חיובי' },
+    message: ERROR_MESSAGES.http.validation,
+    fieldErrors: { page: ERROR_MESSAGES.fields.page },
   })
-  @Response<ApiErrorDto>(500, 'Unexpected failure', { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר' })
+  @Response<ApiErrorDto>(500, 'Unexpected failure', { code: 'INTERNAL_ERROR', message: ERROR_MESSAGES.http.internal })
   public async listTickets(
     @Request() request: ExpressRequest,
     @Queries() query: ListTicketsQueryDto,
@@ -68,12 +69,12 @@ export class TicketsController extends Controller {
   @SuccessResponse(201, 'Created')
   @Response<ApiErrorDto>(400, 'Invalid body, unknown property or malformed JSON', {
     code: 'VALIDATION_ERROR',
-    message: 'יש לתקן את השדות המסומנים',
-    fieldErrors: { title: 'הכותרת חייבת להכיל בין 3 ל־100 תווים' },
+    message: ERROR_MESSAGES.http.validation,
+    fieldErrors: { title: ERROR_MESSAGES.fields.titleLength },
   })
-  @Response<ApiErrorDto>(413, 'Body larger than 16 KB', { code: 'PAYLOAD_TOO_LARGE', message: 'הבקשה גדולה מדי' })
-  @Response<ApiErrorDto>(415, 'Body is not application/json', { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'יש לשלוח את הבקשה בפורמט JSON' })
-  @Response<ApiErrorDto>(500, 'Unexpected failure', { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר' })
+  @Response<ApiErrorDto>(413, 'Body larger than 16 KB', { code: 'PAYLOAD_TOO_LARGE', message: ERROR_MESSAGES.http.payloadTooLarge })
+  @Response<ApiErrorDto>(415, 'Body is not application/json', { code: 'UNSUPPORTED_MEDIA_TYPE', message: ERROR_MESSAGES.http.unsupportedMediaType })
+  @Response<ApiErrorDto>(500, 'Unexpected failure', { code: 'INTERNAL_ERROR', message: ERROR_MESSAGES.http.internal })
   public async createTicket(@Body() body: CreateTicketDto): Promise<TicketResponseDto> {
     const ticket = await this.ticketsService.createTicket({ title: body.title, description: body.description });
     this.setStatus(201);
@@ -89,13 +90,13 @@ export class TicketsController extends Controller {
   @Patch('{id}/status')
   @Response<ApiErrorDto>(400, 'Invalid id, status, extra property or malformed JSON', {
     code: 'VALIDATION_ERROR',
-    message: 'יש לתקן את השדות המסומנים',
-    fieldErrors: { status: 'יש לבחור סטטוס תקין' },
+    message: ERROR_MESSAGES.http.validation,
+    fieldErrors: { status: ERROR_MESSAGES.fields.status },
   })
-  @Response<ApiErrorDto>(404, 'Ticket not found', { code: 'TICKET_NOT_FOUND', message: 'הפנייה לא נמצאה' })
-  @Response<ApiErrorDto>(413, 'Body larger than 16 KB', { code: 'PAYLOAD_TOO_LARGE', message: 'הבקשה גדולה מדי' })
-  @Response<ApiErrorDto>(415, 'Body is not application/json', { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'יש לשלוח את הבקשה בפורמט JSON' })
-  @Response<ApiErrorDto>(500, 'Unexpected failure', { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר' })
+  @Response<ApiErrorDto>(404, 'Ticket not found', { code: 'TICKET_NOT_FOUND', message: ERROR_MESSAGES.http.ticketNotFound })
+  @Response<ApiErrorDto>(413, 'Body larger than 16 KB', { code: 'PAYLOAD_TOO_LARGE', message: ERROR_MESSAGES.http.payloadTooLarge })
+  @Response<ApiErrorDto>(415, 'Body is not application/json', { code: 'UNSUPPORTED_MEDIA_TYPE', message: ERROR_MESSAGES.http.unsupportedMediaType })
+  @Response<ApiErrorDto>(500, 'Unexpected failure', { code: 'INTERNAL_ERROR', message: ERROR_MESSAGES.http.internal })
   public async updateTicketStatus(
     @Request() request: ExpressRequest,
     @Path() id: number,

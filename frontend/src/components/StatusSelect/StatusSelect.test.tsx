@@ -1,8 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { deferred, http, HttpResponse, jsonError, renderWithClient, server } from '../../testUtils';
+import { describe, expect, it } from 'vitest';
+import { ticketKeys } from '../../hooks/useTickets';
+import type { TicketPage } from '../../interfaces/Ticket';
+import { deferred, http, HttpResponse, jsonError, makeTicket, renderWithClient, server } from '../../testUtils';
 import { StatusSelect } from './StatusSelect';
 
 describe('StatusSelect', () => {
@@ -16,9 +18,10 @@ describe('StatusSelect', () => {
         return HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' });
       }),
     );
-    const onStatusChanged = vi.fn();
     const user = userEvent.setup();
-    renderWithClient(<StatusSelect ticketId={7} status="open" onStatusChanged={onStatusChanged} />);
+    const { client } = renderWithClient(<StatusSelect ticketId={7} status="open" />);
+    const listKey = ticketKeys.list({ search: '', status: null, page: 1 });
+    client.setQueryData<TicketPage>(listKey, { items: [makeTicket(6), makeTicket(7)], page: 1, pageSize: 10, total: 2 });
     const select = screen.getByRole('combobox', { name: 'סטטוס פנייה 7' });
 
     await user.selectOptions(select, 'סגורה');
@@ -28,15 +31,15 @@ describe('StatusSelect', () => {
 
     gate.resolve();
     await waitFor(() => expect(select).toBeEnabled());
-    expect(onStatusChanged).toHaveBeenCalledOnce();
-    expect(select).toHaveDisplayValue('סגורה');
+    // The saved ticket replaces its row in the cached list, which is then marked for refetch.
+    expect(client.getQueryData<TicketPage>(listKey)!.items.map((ticket) => ticket.status)).toEqual(['open', 'closed']);
+    expect(client.getQueryState(listKey)!.isInvalidated).toBe(true);
   });
 
   it('restores the previous value and shows an inline error on failure', async () => {
     server.use(http.patch('/api/tickets/7/status', () => jsonError(500, { code: 'INTERNAL_ERROR', message: 'אירעה שגיאה בלתי צפויה. נסו שוב מאוחר יותר' })));
-    const onStatusChanged = vi.fn();
     const user = userEvent.setup();
-    renderWithClient(<StatusSelect ticketId={7} status="in_progress" onStatusChanged={onStatusChanged} />);
+    renderWithClient(<StatusSelect ticketId={7} status="in_progress" />);
     const select = screen.getByRole('combobox', { name: 'סטטוס פנייה 7' });
 
     await user.selectOptions(select, 'פתוחה');
@@ -44,7 +47,6 @@ describe('StatusSelect', () => {
     expect(select).toHaveDisplayValue('בטיפול');
     expect(select).toBeEnabled();
     expect(select).toHaveAttribute('aria-describedby', screen.getByRole('alert').id);
-    expect(onStatusChanged).not.toHaveBeenCalled();
   });
 
   it('clears the error when a new change starts and keeps it cleared after success', async () => {
@@ -58,7 +60,7 @@ describe('StatusSelect', () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithClient(<StatusSelect ticketId={7} status="open" onStatusChanged={vi.fn()} />);
+    renderWithClient(<StatusSelect ticketId={7} status="open" />);
     const select = screen.getByRole('combobox', { name: 'סטטוס פנייה 7' });
 
     await user.selectOptions(select, 'סגורה');
@@ -74,23 +76,6 @@ describe('StatusSelect', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('keeps the committed value when the list has not refreshed yet', async () => {
-    server.use(http.patch('/api/tickets/7/status', () => HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' })));
-    const user = userEvent.setup();
-    const { rerender, client } = renderWithClient(<StatusSelect ticketId={7} status="open" onStatusChanged={vi.fn()} />);
-    const select = screen.getByRole('combobox', { name: 'סטטוס פנייה 7' });
-    await user.selectOptions(select, 'סגורה');
-    await waitFor(() => expect(select).toBeEnabled());
-    expect(select).toHaveDisplayValue('סגורה');
-    // After the list refresh the prop carries the new value.
-    rerender(
-      <QueryClientProvider client={client}>
-        <StatusSelect ticketId={7} status="closed" onStatusChanged={vi.fn()} />
-      </QueryClientProvider>,
-    );
-    expect(screen.getByRole('combobox', { name: 'סטטוס פנייה 7' })).toHaveDisplayValue('סגורה');
-  });
-
   it('keeps showing the chosen value while pending even if a refresh changes the row', async () => {
     const gate = deferred();
     server.use(
@@ -100,11 +85,11 @@ describe('StatusSelect', () => {
       }),
     );
     const user = userEvent.setup();
-    const { rerender, client } = renderWithClient(<StatusSelect ticketId={7} status="open" onStatusChanged={vi.fn()} />);
+    const { rerender, client } = renderWithClient(<StatusSelect ticketId={7} status="open" />);
     const renderWithStatus = (status: 'open' | 'in_progress' | 'closed') =>
       rerender(
         <QueryClientProvider client={client}>
-          <StatusSelect ticketId={7} status={status} onStatusChanged={vi.fn()} />
+          <StatusSelect ticketId={7} status={status} />
         </QueryClientProvider>,
       );
     const select = screen.getByRole('combobox', { name: 'סטטוס פנייה 7' });
@@ -123,14 +108,14 @@ describe('StatusSelect', () => {
     expect(select).toHaveDisplayValue('סגורה');
   });
 
-  it('follows later list values instead of a stale optimistic choice', async () => {
+  it('follows later list values once the write settled', async () => {
     server.use(http.patch('/api/tickets/7/status', () => HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' })));
     const user = userEvent.setup();
-    const { rerender, client } = renderWithClient(<StatusSelect ticketId={7} status="open" onStatusChanged={vi.fn()} />);
+    const { rerender, client } = renderWithClient(<StatusSelect ticketId={7} status="open" />);
     const renderWithStatus = (status: 'open' | 'in_progress' | 'closed') =>
       rerender(
         <QueryClientProvider client={client}>
-          <StatusSelect ticketId={7} status={status} onStatusChanged={vi.fn()} />
+          <StatusSelect ticketId={7} status={status} />
         </QueryClientProvider>,
       );
     const select = screen.getByRole('combobox', { name: 'סטטוס פנייה 7' });

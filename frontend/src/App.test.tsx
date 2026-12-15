@@ -336,6 +336,70 @@ describe('App: status changes', () => {
     expect(screen.getByRole('combobox', { name: 'סטטוס פנייה 2' })).toHaveDisplayValue('סגורה');
   });
 
+  it('shows the committed status after a second change on a row whose first refresh is still in flight', async () => {
+    const api = new FakeApi(seed(1));
+    const { user } = setup(api);
+    await waitFor(() => expect(rowTitles()).toHaveLength(1));
+    const firstRefresh = deferred();
+    const secondWrite = deferred();
+    let reads = 0;
+    let writes = 0;
+    server.use(
+      http.get('/api/tickets', async ({ request }) => {
+        reads += 1;
+        if (reads === 1) {
+          // Snapshot taken when the refresh starts (closed), delivered only later.
+          const snapshot = api.listResponse(new URL(request.url));
+          await firstRefresh.promise;
+          return HttpResponse.json(snapshot);
+        }
+        if (reads === 2) return HttpResponse.error();
+        return undefined;
+      }),
+      http.patch('/api/tickets/:id/status', async () => {
+        writes += 1;
+        if (writes === 2) await secondWrite.promise;
+        return undefined;
+      }),
+    );
+    const select = () => screen.getByRole('combobox', { name: 'סטטוס פנייה 1' });
+
+    await user.selectOptions(select(), 'סגורה');
+    await waitFor(() => expect(select()).toBeEnabled());
+    await user.selectOptions(select(), 'פתוחה');
+    expect(select()).toBeDisabled();
+
+    firstRefresh.resolve();
+    secondWrite.resolve();
+    await screen.findByRole('alert');
+    // The server holds open; the failed second refresh must not leave the stale closed value on screen.
+    expect(api.tickets[0]!.status).toBe('open');
+    expect(select()).toHaveDisplayValue('פתוחה');
+  });
+
+  it('refreshes the list after a write that settles once its row is gone', async () => {
+    const api = new FakeApi([makeTicket(1, { title: 'חשבונית חסרה' }), makeTicket(2, { title: 'אחרת' })]);
+    const { user, searchInput, searchButton } = setup(api);
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+    const write = deferred();
+    server.use(
+      http.patch('/api/tickets/:id/status', async () => {
+        await write.promise;
+        return undefined;
+      }),
+    );
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'סטטוס פנייה 2' }), 'סגורה');
+    // Searching away unmounts row 2 while its write is pending.
+    await user.type(searchInput(), 'חשבונית');
+    await user.click(searchButton());
+    await waitFor(() => expect(rowTitles()).toEqual(['חשבונית חסרה']));
+    const readsBefore = api.requestsTo('GET').length;
+
+    write.resolve();
+    await waitFor(() => expect(api.requestsTo('GET').length).toBeGreaterThan(readsBefore));
+  });
+
   it('distinguishes a committed write from a failed refresh, and retries only the read', async () => {
     const api = new FakeApi(seed(2));
     const { user } = setup(api);

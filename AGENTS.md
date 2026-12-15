@@ -63,7 +63,7 @@ Use React, Vite, TanStack Query v5 and CSS Modules. Use flat folders directly un
 | interfaces/ | Object shapes: API types aligned with OpenAPI (Ticket.ts), the list query (TicketListQuery.ts) and RequestOptions.ts. Component props stay with their component. |
 | types/ | Type aliases and unions: http.ts and ticketForm.ts. |
 | hooks/ | List queries and mutations (useTickets.ts), list screen state (useTicketListView.ts) and creation form state (useTicketForm.ts). |
-| components/ | TicketSearch, TicketTable, StatusSelect, Pagination and CreateTicketForm each get a folder with component, CSS module and tests. |
+| components/ | PageHeader, TicketSearch, TicketList, TicketTable, StatusSelect, Pagination, CreateTicketForm, FormField and ErrorMessage each get a folder with component, CSS module and tests. TicketList is the list panel (error, loading and empty states, table and paging). TicketTableHeader and TicketTableItem are internal parts of TicketTable: they live in its folder, share its CSS module and are tested through it. |
 | validation/ | Pure form validation and boundary tests. |
 | format.ts | Hebrew status labels and date formatting. |
 

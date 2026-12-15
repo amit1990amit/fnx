@@ -5,11 +5,10 @@ import styles from './TicketTable.module.css';
 
 interface TicketTableItemProps {
   ticket: Ticket;
-  onStatusChanged: () => void;
 }
 
 /** One ticket row: id, title with its description, creation date and status selector. */
-export function TicketTableItem({ ticket, onStatusChanged }: TicketTableItemProps) {
+export function TicketTableItem({ ticket }: TicketTableItemProps) {
   return (
     <tr>
       <td className={styles.idColumn}>{ticket.id}</td>
@@ -19,7 +18,7 @@ export function TicketTableItem({ ticket, onStatusChanged }: TicketTableItemProp
       </td>
       <td className={styles.dateColumn}>{formatDate(ticket.created_at)}</td>
       <td className={styles.statusColumn}>
-        <StatusSelect ticketId={ticket.id} status={ticket.status} onStatusChanged={onStatusChanged} />
+        <StatusSelect ticketId={ticket.id} status={ticket.status} />
       </td>
     </tr>
   );

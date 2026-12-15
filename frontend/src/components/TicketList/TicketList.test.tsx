@@ -15,7 +15,6 @@ function setup(state: { tickets?: Ticket[]; loading?: boolean; error?: Error | n
       page={1}
       totalPages={1}
       onRetry={onRetry}
-      onStatusChanged={vi.fn()}
       onPrevious={vi.fn()}
       onNext={vi.fn()}
     />,

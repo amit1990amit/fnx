@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TicketPage } from '../interfaces/Ticket';
 import type { SearchFilters, TicketListQuery } from '../interfaces/TicketListQuery';
-import { useMarkTicketListsStale, useRefreshTicketLists, useTicketList } from './useTickets';
+import { useMarkTicketListsStale, useTicketList } from './useTickets';
 
 const INITIAL_QUERY: TicketListQuery = { search: '', status: null, page: 1 };
 
@@ -19,7 +19,6 @@ function sameQuery(a: TicketListQuery, b: TicketListQuery): boolean {
  * empty-page fallback and the reset after creation. The component only renders what this returns.
  */
 export function useTicketListView() {
-  const refreshLists = useRefreshTicketLists();
   const markListsStale = useMarkTicketListsStale();
   const [applied, setApplied] = useState<TicketListQuery>(INITIAL_QUERY);
   // Changing the key remounts the search bar, clearing its draft inputs.
@@ -66,7 +65,6 @@ export function useTicketListView() {
     search: (filters: SearchFilters) => applyQuery({ ...filters, page: 1 }),
     previousPage: () => applyQuery({ ...applied, page: applied.page - 1 }),
     nextPage: () => applyQuery({ ...applied, page: applied.page + 1 }),
-    refresh: () => void refreshLists(),
     /** Clears draft and applied filters, returns to page 1 and loads fresh data with the new ticket first. */
     resetAfterCreate: () => {
       setSearchFormKey((key) => key + 1);

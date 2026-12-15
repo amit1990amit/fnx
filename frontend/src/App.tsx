@@ -24,7 +24,6 @@ export function App() {
           page={view.page}
           totalPages={view.totalPages}
           onRetry={view.retry}
-          onStatusChanged={view.refresh}
           onPrevious={view.previousPage}
           onNext={view.nextPage}
         />

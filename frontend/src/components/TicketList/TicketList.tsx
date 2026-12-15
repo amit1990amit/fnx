@@ -14,7 +14,6 @@ interface TicketListProps {
   page: number;
   totalPages: number | null;
   onRetry: () => void;
-  onStatusChanged: () => void;
   onPrevious: () => void;
   onNext: () => void;
 }
@@ -27,7 +26,6 @@ export function TicketList({
   page,
   totalPages,
   onRetry,
-  onStatusChanged,
   onPrevious,
   onNext,
 }: TicketListProps) {
@@ -50,7 +48,7 @@ export function TicketList({
           {TEXTS.list.empty}
         </p>
       )}
-      {hasTickets && <TicketTable tickets={tickets} onStatusChanged={onStatusChanged} />}
+      {hasTickets && <TicketTable tickets={tickets} />}
       <Pagination page={page} totalPages={totalPages} disabled={loading} onPrevious={onPrevious} onNext={onNext} />
     </section>
   );

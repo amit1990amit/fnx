@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { errorMessage } from '../../api/httpClient';
 import { TICKET_STATUSES, type TicketStatus } from '../../enums/TicketStatus';
 import { STATUS_LABELS } from '../../format';
@@ -11,38 +11,23 @@ const UPDATE_FAILED = TEXTS.status.updateFailed;
 interface StatusSelectProps {
   ticketId: number;
   status: TicketStatus;
-  /** Called after the server committed the change, to refresh the applied view. */
-  onStatusChanged: () => void;
 }
 
 /**
  * Sends the PATCH immediately on selection. Each row owns its mutation, so pending state and
  * errors are per ticket and concurrent updates on different rows do not interfere.
  */
-export function StatusSelect({ ticketId, status, onStatusChanged }: StatusSelectProps) {
+export function StatusSelect({ ticketId, status }: StatusSelectProps) {
   const id = useId();
   const mutation = useUpdateTicketStatus();
-  // The chosen value is shown while its PATCH runs, and after it while the list still holds the status it was chosen from.
-  const [optimisticChange, setOptimisticChange] = useState<{ from: TicketStatus; to: TicketStatus } | null>(null);
-  // Once the write settled and the list moved away from that status, the choice is spent. Dropping it here (React's
-  // "adjust state on prop change" pattern) stops it from coming back if the list later returns to that status. Not
-  // while pending: another row's refresh can change this row's prop before this row's own write finishes.
-  if (optimisticChange !== null && !mutation.isPending && optimisticChange.from !== status) setOptimisticChange(null);
-  // Derived from the mutation: mutate() clears it when a new change starts.
   const error = mutation.isError ? errorMessage(mutation.error, UPDATE_FAILED) : null;
-  const displayedStatus =
-    optimisticChange !== null && (mutation.isPending || optimisticChange.from === status) ? optimisticChange.to : status;
+  // While the PATCH runs the chosen value is shown. Afterwards the list holds the saved ticket (the hook writes it
+  // into the cache), and a failed write simply falls back to the list value.
+  const displayedStatus = mutation.isPending ? mutation.variables.status : status;
 
   const handleChange = (nextStatus: TicketStatus) => {
     if (nextStatus === displayedStatus || mutation.isPending) return;
-    setOptimisticChange({ from: status, to: nextStatus });
-    mutation.mutate(
-      { id: ticketId, status: nextStatus },
-      {
-        onSuccess: () => onStatusChanged(),
-        onError: () => setOptimisticChange(null),
-      },
-    );
+    mutation.mutate({ id: ticketId, status: nextStatus });
   };
 
   return (

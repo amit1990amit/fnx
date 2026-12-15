@@ -6,10 +6,9 @@ import { TEXTS } from '../../texts';
 
 interface TicketTableProps {
   tickets: Ticket[];
-  onStatusChanged: () => void;
 }
 
-export function TicketTable({ tickets, onStatusChanged }: TicketTableProps) {
+export function TicketTable({ tickets }: TicketTableProps) {
   return (
     <div className={styles.scroll}>
       <table className={styles.table}>
@@ -17,7 +16,7 @@ export function TicketTable({ tickets, onStatusChanged }: TicketTableProps) {
         <TicketTableHeader />
         <tbody>
           {tickets.map((ticket) => (
-            <TicketTableItem key={ticket.id} ticket={ticket} onStatusChanged={onStatusChanged} />
+            <TicketTableItem key={ticket.id} ticket={ticket} />
           ))}
         </tbody>
       </table>

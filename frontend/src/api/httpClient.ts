@@ -1,3 +1,8 @@
+/*
+ * The single fetch wrapper (see AGENTS.md). Sends JSON, enforces a timeout, and turns every failure
+ * into an ApiError whose message is safe Hebrew text. errorMessage and isUncertainFailure live here
+ * because they rely on that guarantee.
+ */
 import { ApiErrorKind } from '../enums/ApiErrorKind';
 import type { RequestOptions } from '../interfaces/RequestOptions';
 import type { FieldErrors } from '../types/http';
@@ -25,7 +30,7 @@ export const FALLBACK_MESSAGES = {
   http: 'אירעה שגיאה בשרת. נסו שוב מאוחר יותר',
 } as const;
 
-export const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_TIMEOUT_MS = 15_000;
 
 const ACCEPT_JSON = { Accept: 'application/json' } as const;
 const SEND_JSON = { ...ACCEPT_JSON, 'Content-Type': 'application/json' } as const;

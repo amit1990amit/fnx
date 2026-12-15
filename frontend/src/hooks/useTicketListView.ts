@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { countPages } from '../api/tickets';
+import type { TicketPage } from '../interfaces/Ticket';
 import type { SearchFilters, TicketListQuery } from '../interfaces/TicketListQuery';
 import { useMarkTicketListsStale, useRefreshTicketLists, useTicketList } from './useTickets';
 
 const INITIAL_QUERY: TicketListQuery = { search: '', status: null, page: 1 };
+
+/** Pages for the filtered total, minimum one for display. The page size comes from the server's response. */
+function countPages({ total, pageSize }: TicketPage): number {
+  return Math.max(1, Math.ceil(total / pageSize));
+}
 
 function sameQuery(a: TicketListQuery, b: TicketListQuery): boolean {
   return a.search === b.search && a.status === b.status && a.page === b.page;
@@ -23,12 +28,12 @@ export function useTicketListView() {
 
   const current = list.isPlaceholderData ? undefined : list.data;
   // Unknown until the first response.
-  const totalPages = list.data ? countPages(list.data.total) : null;
+  const totalPages = list.data ? countPages(list.data) : null;
   const loading = list.isPending || list.isPlaceholderData;
 
   // A page that became empty (e.g. its last row left the filter) falls back to the preceding page.
   if (current && current.items.length === 0 && applied.page > 1 && !list.isFetching) {
-    setApplied({ ...applied, page: Math.min(applied.page - 1, countPages(current.total)) });
+    setApplied({ ...applied, page: Math.min(applied.page - 1, countPages(current)) });
   }
 
   // Why a ref and not just `applied`: resetAfterCreate runs from the create mutation's onSuccess, a

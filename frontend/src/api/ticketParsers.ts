@@ -1,4 +1,4 @@
-/* Runtime checks of success bodies: TypeScript types alone do not validate what the server sends. */
+/* Runtime checks of success bodies, part of the HTTP boundary: TypeScript types alone do not validate what the server sends. */
 import { isTicketStatus } from '../enums/TicketStatus';
 import type { Ticket, TicketPage } from '../interfaces/Ticket';
 
@@ -32,7 +32,8 @@ export function parseTicketPage(data: unknown): TicketPage {
   if (
     !Array.isArray(items) ||
     typeof page !== 'number' || !Number.isSafeInteger(page) ||
-    typeof pageSize !== 'number' || !Number.isSafeInteger(pageSize) ||
+    // The screen divides by pageSize to count pages, so zero or negative is rejected here.
+    typeof pageSize !== 'number' || !Number.isSafeInteger(pageSize) || pageSize < 1 ||
     typeof total !== 'number' || !Number.isSafeInteger(total)
   ) {
     invalid();

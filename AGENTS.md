@@ -58,7 +58,7 @@ Use React, Vite, TanStack Query v5 and CSS Modules. Use flat folders directly un
 | Path | Responsibility |
 | --- | --- |
 | main.tsx, App.tsx | Providers and page composition. |
-| api/ | httpClient.ts is the one fetch wrapper. tickets.ts holds the typed ticket requests and ticketParsers.ts the runtime checks of success bodies (no backend imports). |
+| api/ | The HTTP boundary only: build requests, send them, check response shapes and classify failures. httpClient.ts is the one fetch wrapper. tickets.ts holds the typed ticket requests and ticketParsers.ts the runtime checks of success bodies (no backend imports). No screen rules or display calculations; those belong in hooks/. |
 | enums/ | TicketStatus.ts and ApiErrorKind.ts as `as const` objects with a derived union type, so values stay the JSON strings. |
 | interfaces/ | Object shapes: API types aligned with OpenAPI (Ticket.ts), the list query (TicketListQuery.ts) and RequestOptions.ts. Component props stay with their component. |
 | types/ | Type aliases and unions: http.ts and ticketForm.ts. |

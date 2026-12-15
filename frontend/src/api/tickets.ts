@@ -1,4 +1,8 @@
-/* Typed ticket requests. Shapes live in interfaces/Ticket.ts, aligned with /api/openapi.json. */
+/*
+ * api/ is the HTTP boundary only: build requests, send them through httpClient, check response
+ * shapes and classify failures. Screen rules and display calculations belong in hooks/.
+ * This file: the typed ticket requests. Shapes live in interfaces/Ticket.ts, aligned with /api/openapi.json.
+ */
 import { isTicketStatus, type TicketStatus } from '../enums/TicketStatus';
 import type { CreateTicketRequest, Ticket, TicketPage } from '../interfaces/Ticket';
 import type { TicketListQuery } from '../interfaces/TicketListQuery';
@@ -6,13 +10,6 @@ import { requestJson } from './httpClient';
 import { parseTicket, parseTicketPage } from './ticketParsers';
 
 const TICKETS_PATH = '/api/tickets';
-
-export const PAGE_SIZE = 10;
-
-/** Pages for a filtered total, minimum one for display. */
-export function countPages(total: number): number {
-  return Math.max(1, Math.ceil(total / PAGE_SIZE));
-}
 
 function isPositiveSafeInteger(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 1;

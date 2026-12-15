@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { errorMessage } from '../../api/httpClient';
-import { TICKET_STATUSES, type TicketStatus } from '../../api/tickets';
+import { TICKET_STATUSES, type TicketStatus } from '../../enums/TicketStatus';
 import { STATUS_LABELS } from '../../format';
 import { useUpdateTicketStatus } from '../../hooks/useTickets';
 import styles from './StatusSelect.module.css';

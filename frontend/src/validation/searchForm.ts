@@ -1,5 +1,5 @@
 /* Mirrors the search limit in backend/src/validation/TicketValidation.ts. The server re-checks it. */
-import { countCodePoints } from './ticketForm';
+import { countCodePoints } from './codePoints';
 
 export const SEARCH_MAX_LENGTH = 200;
 

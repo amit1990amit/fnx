@@ -1,4 +1,4 @@
-import type { TicketStatus } from './api/tickets';
+import type { TicketStatus } from './enums/TicketStatus';
 
 export const STATUS_LABELS: Record<TicketStatus, string> = {
   open: 'פתוחה',

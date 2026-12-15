@@ -1,12 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  createTicket,
-  fetchTickets,
-  updateTicketStatus,
-  type CreateTicketRequest,
-  type TicketListQuery,
-  type TicketStatus,
-} from '../api/tickets';
+import { createTicket, fetchTickets, updateTicketStatus } from '../api/tickets';
+import type { CreateTicketRequest, UpdateTicketStatusRequest } from '../interfaces/Ticket';
+import type { TicketListQuery } from '../interfaces/TicketListQuery';
 
 export const ticketKeys = {
   all: ['tickets'] as const,
@@ -37,7 +32,7 @@ export function useCreateTicket() {
 
 export function useUpdateTicketStatus() {
   return useMutation({
-    mutationFn: ({ id, status }: { id: number; status: TicketStatus }) => updateTicketStatus(id, status),
+    mutationFn: ({ id, status }: UpdateTicketStatusRequest) => updateTicketStatus(id, status),
     retry: false,
   });
 }
@@ -46,4 +41,10 @@ export function useUpdateTicketStatus() {
 export function useRefreshTicketLists() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: ticketKeys.all });
+}
+
+/** Marks every ticket list stale without refetching, before switching to a new applied query. */
+export function useMarkTicketListsStale() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: ticketKeys.all, refetchType: 'none' });
 }

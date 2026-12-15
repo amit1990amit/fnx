@@ -47,6 +47,7 @@ backend/src/
 frontend/src/
   App.tsx main.tsx format.ts
   api/ hooks/ components/ validation/
+  enums/ interfaces/ types/   ‏enums (const objects), ממשקי API ושאילתה, טיפוסי עזר
 e2e/tests/              תרחישי Playwright
 ```
 
@@ -145,5 +146,5 @@ docker run --rm -v "$PWD/backend:/repo:ro" -w /repo node:24.24.0-alpine npx -y f
 
 - ‏Swagger UI פתוח (`API_DOCS_ENABLED=true`) כי זו סביבת דמו מקומית.
 - העמוד הנוכחי והחיפוש לא נשמרים בכתובת, ולכן רענון הדף מחזיר לעמוד 1.
-- אחרי תקלת רשת ביצירה הלקוח לא שולח שוב אוטומטית ומציג אזהרה שייתכן שהפנייה נשמרה. אין מפתח idempotency.
+- מניעת יצירה כפולה קיימת בצד הלקוח בלבד: הכפתור מושבת והגשה נוספת נחסמת עד שהבקשה מסתיימת. השרת לא מזהה שתי בקשות POST זהות, ולכן קריאה כפולה ישירה ל־API (למשל מ־Swagger) תיצור שתי פניות. אחרי תקלת רשת ביצירה הלקוח לא שולח שוב אוטומטית ומציג אזהרה שייתכן שהפנייה נשמרה. פתרון מלא דורש מפתח idempotency שנשמר בשרת עם אינדקס ייחודי. הוא לא מומש כי המשימה לא דורשת אותו, והוא מוסיף עמודה, migration ושינוי בחוזה ה־API.
 - tsoa 6.6 מתקין את Express ואת hapi כתלויות runtime של `@tsoa/runtime`. בפועל רק Express בשימוש.

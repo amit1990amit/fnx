@@ -3,7 +3,8 @@ import { render } from '@testing-library/react';
 import { delay, http, HttpResponse, type JsonBodyType } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactElement } from 'react';
-import type { Ticket, TicketStatus } from './api/tickets';
+import type { TicketStatus } from './enums/TicketStatus';
+import type { Ticket } from './interfaces/Ticket';
 
 export const server = setupServer();
 

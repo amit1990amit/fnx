@@ -1,4 +1,6 @@
 /* Mirrors backend/src/validation/TicketValidation.ts. The server re-checks everything. */
+import type { TicketFormErrors, TicketFormField, TicketFormValues } from '../types/ticketForm';
+import { countCodePoints } from './codePoints';
 
 export const TITLE_MIN_LENGTH = 3;
 export const TITLE_MAX_LENGTH = 100;
@@ -10,13 +12,8 @@ export const MESSAGES = {
   descriptionLength: 'התיאור יכול להכיל עד 2,000 תווים',
 } as const;
 
-export type TicketFormField = 'title' | 'description';
-export type TicketFormErrors = Partial<Record<TicketFormField, string>>;
-
-/** Unicode code points: an emoji counts as one character, as on the server. */
-export function countCodePoints(value: string): number {
-  return Array.from(value).length;
-}
+/** Form fields in display order, used for focusing the first invalid one. */
+export const TICKET_FORM_FIELDS: readonly TicketFormField[] = ['title', 'description'];
 
 export function validateTitle(title: string): string | undefined {
   const length = countCodePoints(title.trim());
@@ -30,11 +27,16 @@ export function validateDescription(description: string): string | undefined {
   return countCodePoints(description) > DESCRIPTION_MAX_LENGTH ? MESSAGES.descriptionLength : undefined;
 }
 
-export function validateTicketForm(values: { title: string; description: string }): TicketFormErrors {
+export const FIELD_VALIDATORS: Record<TicketFormField, (value: string) => string | undefined> = {
+  title: validateTitle,
+  description: validateDescription,
+};
+
+export function validateTicketForm(values: TicketFormValues): TicketFormErrors {
   const errors: TicketFormErrors = {};
-  const title = validateTitle(values.title);
-  const description = validateDescription(values.description);
-  if (title) errors.title = title;
-  if (description) errors.description = description;
+  for (const field of TICKET_FORM_FIELDS) {
+    const message = FIELD_VALIDATORS[field](values[field]);
+    if (message) errors[field] = message;
+  }
   return errors;
 }

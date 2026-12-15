@@ -1,4 +1,4 @@
-import type { Ticket } from '../../api/tickets';
+import type { Ticket } from '../../interfaces/Ticket';
 import { displayDescription, formatDate } from '../../format';
 import { StatusSelect } from '../StatusSelect/StatusSelect';
 import styles from './TicketTable.module.css';

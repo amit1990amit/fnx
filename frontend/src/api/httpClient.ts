@@ -1,6 +1,6 @@
-export type ApiErrorKind = 'http' | 'network' | 'timeout' | 'invalid-response';
-
-export type FieldErrors = Partial<Record<string, string>>;
+import { ApiErrorKind } from '../enums/ApiErrorKind';
+import type { RequestOptions } from '../interfaces/RequestOptions';
+import type { FieldErrors } from '../types/http';
 
 const MAX_SERVER_TEXT = 300;
 
@@ -27,8 +27,21 @@ export const FALLBACK_MESSAGES = {
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
 
+const ACCEPT_JSON = { Accept: 'application/json' } as const;
+const SEND_JSON = { ...ACCEPT_JSON, 'Content-Type': 'application/json' } as const;
+
 function isSafeText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '' && value.length <= MAX_SERVER_TEXT && !/[<>]/.test(value);
+}
+
+function safeFieldErrors(raw: unknown): FieldErrors {
+  const fieldErrors: FieldErrors = {};
+  if (typeof raw === 'object' && raw !== null) {
+    for (const [field, text] of Object.entries(raw)) {
+      if (isSafeText(text)) fieldErrors[field] = text;
+    }
+  }
+  return fieldErrors;
 }
 
 /** Accepts only the documented {code, message, fieldErrors?} shape; anything else gets a Hebrew fallback. */
@@ -36,29 +49,23 @@ function toHttpError(status: number, data: unknown): ApiError {
   if (typeof data === 'object' && data !== null) {
     const body = data as { code?: unknown; message?: unknown; fieldErrors?: unknown };
     if (typeof body.code === 'string' && isSafeText(body.message)) {
-      const fieldErrors: FieldErrors = {};
-      if (typeof body.fieldErrors === 'object' && body.fieldErrors !== null) {
-        for (const [field, text] of Object.entries(body.fieldErrors)) {
-          if (isSafeText(text)) fieldErrors[field] = text;
-        }
-      }
-      return new ApiError('http', body.message, status, body.code, fieldErrors);
+      return new ApiError(ApiErrorKind.Http, body.message, status, body.code, safeFieldErrors(body.fieldErrors));
     }
   }
-  return new ApiError('http', FALLBACK_MESSAGES.http, status);
+  return new ApiError(ApiErrorKind.Http, FALLBACK_MESSAGES.http, status);
 }
 
-export interface RequestOptions<T> {
-  method?: 'GET' | 'POST' | 'PATCH';
-  body?: unknown;
-  signal?: AbortSignal;
-  timeoutMs?: number;
-  /** Runtime check of the success body; throw to reject an unexpected shape. */
-  parse: (data: unknown) => T;
+function invalidResponse(status: number): ApiError {
+  return new ApiError(ApiErrorKind.InvalidResponse, FALLBACK_MESSAGES.invalidResponse, status);
 }
 
 export function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
+}
+
+/** True when a write may or may not have reached the server, because no response arrived. */
+export function isUncertainFailure(error: unknown): boolean {
+  return error instanceof ApiError && (error.kind === ApiErrorKind.Network || error.kind === ApiErrorKind.Timeout);
 }
 
 /**
@@ -75,20 +82,21 @@ export async function requestJson<T>(path: string, options: RequestOptions<T>): 
   const forwardAbort = () => controller.abort();
   if (options.signal?.aborted) controller.abort();
   options.signal?.addEventListener('abort', forwardAbort);
+  const hasBody = options.body !== undefined;
 
   try {
     let response: Response;
     try {
       response = await fetch(path, {
         method: options.method ?? 'GET',
-        headers: options.body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        headers: hasBody ? SEND_JSON : ACCEPT_JSON,
+        body: hasBody ? JSON.stringify(options.body) : undefined,
         signal: controller.signal,
       });
     } catch (error) {
-      if (timedOut) throw new ApiError('timeout', FALLBACK_MESSAGES.timeout);
+      if (timedOut) throw new ApiError(ApiErrorKind.Timeout, FALLBACK_MESSAGES.timeout);
       if (options.signal?.aborted || isAbortError(error)) throw error;
-      throw new ApiError('network', FALLBACK_MESSAGES.network);
+      throw new ApiError(ApiErrorKind.Network, FALLBACK_MESSAGES.network);
     }
 
     let data: unknown = undefined;
@@ -99,17 +107,17 @@ export async function requestJson<T>(path: string, options: RequestOptions<T>): 
         data = await response.json();
         parsed = true;
       } catch (error) {
-        if (timedOut) throw new ApiError('timeout', FALLBACK_MESSAGES.timeout);
+        if (timedOut) throw new ApiError(ApiErrorKind.Timeout, FALLBACK_MESSAGES.timeout);
         if (options.signal?.aborted) throw error;
       }
     }
 
     if (!response.ok) throw toHttpError(response.status, parsed ? data : null);
-    if (!parsed) throw new ApiError('invalid-response', FALLBACK_MESSAGES.invalidResponse, response.status);
+    if (!parsed) throw invalidResponse(response.status);
     try {
       return options.parse(data);
     } catch {
-      throw new ApiError('invalid-response', FALLBACK_MESSAGES.invalidResponse, response.status);
+      throw invalidResponse(response.status);
     }
   } finally {
     clearTimeout(timer);

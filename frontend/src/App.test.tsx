@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
-import type { Ticket } from './api/tickets';
+import type { Ticket } from './interfaces/Ticket';
 import { deferred, FakeApi, http, HttpResponse, jsonError, makeTicket, renderWithClient, server } from './testUtils';
 
 function seed(count: number, overrides: (id: number) => Partial<Ticket> = () => ({})): Ticket[] {
@@ -42,6 +42,29 @@ describe('App: loading and listing', () => {
     expect(rowTitles()[0]).toBe('פנייה 25');
     expect(api.requestsTo('GET')[0]?.url.search).toBe('');
     expect(screen.getByRole('heading', { name: 'פניות שירות' })).toBeInTheDocument();
+  });
+
+  it('shows the loading message while a slow page loads, hiding the previous rows until it arrives', async () => {
+    const api = new FakeApi(seed(15));
+    const slowPage = deferred();
+    const { user, next } = setup(api);
+    await waitFor(() => expect(rowTitles()).toHaveLength(10));
+    server.use(
+      http.get('/api/tickets', async ({ request }) => {
+        if (new URL(request.url).searchParams.get('page') === '2') await slowPage.promise;
+        return undefined;
+      }),
+    );
+
+    await user.click(next());
+    expect(await screen.findByText('טוען פניות…')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(next()).toBeDisabled();
+
+    slowPage.resolve();
+    await waitFor(() => expect(rowTitles()).toHaveLength(5));
+    expect(screen.queryByText('טוען פניות…')).toBeNull();
+    expect(screen.getByText('עמוד 2 מתוך 2')).toBeInTheDocument();
   });
 
   it('shows the empty state while the form stays usable', async () => {
@@ -208,6 +231,32 @@ describe('App: creating tickets', () => {
     await user.click(screen.getByRole('button', { name: 'צור פנייה' }));
     await waitFor(() => expect(rowTitles()[0]).toBe('עוד פנייה'));
     expect(rowTitles()).toHaveLength(4);
+  });
+
+  // Regression: the create callback used the query from the moment of the click, so a search made while
+  // the create was pending stayed applied after success, even though the search box was cleared.
+  it('clears a search applied while the create was pending, once the create succeeds', async () => {
+    const api = new FakeApi([makeTicket(1, { title: 'חשבונית חסרה' }), makeTicket(2, { title: 'משלוח מתעכב' })]);
+    const createGate = deferred();
+    const { user, searchInput } = setup(api);
+    await waitFor(() => expect(rowTitles()).toHaveLength(2));
+    server.use(
+      http.post('/api/tickets', async () => {
+        await createGate.promise;
+        return undefined;
+      }),
+    );
+
+    await user.type(screen.getByLabelText('כותרת'), 'פנייה חדשה');
+    await user.click(screen.getByRole('button', { name: 'צור פנייה' }));
+    await user.type(searchInput(), 'חשבונית{Enter}');
+    await waitFor(() => expect(rowTitles()).toEqual(['חשבונית חסרה']));
+
+    createGate.resolve();
+    await screen.findByText('הפנייה נוצרה בהצלחה');
+    await waitFor(() => expect(rowTitles()).toEqual(['פנייה חדשה', 'משלוח מתעכב', 'חשבונית חסרה']));
+    expect(searchInput()).toHaveValue('');
+    expect(api.requestsTo('GET').at(-1)!.url.search).toBe('');
   });
 
   it('never shows an unsaved ticket after a failed create', async () => {

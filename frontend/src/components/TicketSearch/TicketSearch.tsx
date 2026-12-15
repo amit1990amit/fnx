@@ -1,13 +1,9 @@
 import { useId, useState, type FormEvent } from 'react';
-import { TICKET_STATUSES, type TicketStatus } from '../../api/tickets';
+import { TICKET_STATUSES, type TicketStatus } from '../../enums/TicketStatus';
+import type { SearchFilters } from '../../interfaces/TicketListQuery';
 import { STATUS_LABELS } from '../../format';
 import { validateSearch } from '../../validation/searchForm';
 import styles from './TicketSearch.module.css';
-
-export interface SearchFilters {
-  search: string;
-  status: TicketStatus | null;
-}
 
 interface TicketSearchProps {
   onSearch: (filters: SearchFilters) => void;

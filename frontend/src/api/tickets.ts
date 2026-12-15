@@ -1,82 +1,21 @@
+/* Typed ticket requests. Shapes live in interfaces/Ticket.ts, aligned with /api/openapi.json. */
+import { isTicketStatus, type TicketStatus } from '../enums/TicketStatus';
+import type { CreateTicketRequest, Ticket, TicketPage } from '../interfaces/Ticket';
+import type { TicketListQuery } from '../interfaces/TicketListQuery';
 import { requestJson } from './httpClient';
+import { parseTicket, parseTicketPage } from './ticketParsers';
 
-/* API types, aligned with the backend OpenAPI spec (/api/openapi.json). */
-
-export type TicketStatus = 'open' | 'in_progress' | 'closed';
-
-export const TICKET_STATUSES: readonly TicketStatus[] = ['open', 'in_progress', 'closed'];
-
-export interface Ticket {
-  id: number;
-  title: string;
-  description: string | null;
-  status: TicketStatus;
-  created_at: string;
-}
-
-export interface TicketPage {
-  items: Ticket[];
-  page: number;
-  pageSize: number;
-  total: number;
-}
-
-export interface TicketListQuery {
-  search: string;
-  status: TicketStatus | null;
-  page: number;
-}
-
-export interface CreateTicketRequest {
-  title: string;
-  description: string;
-}
+const TICKETS_PATH = '/api/tickets';
 
 export const PAGE_SIZE = 10;
 
-function invalid(): never {
-  throw new Error('Unexpected response shape');
+/** Pages for a filtered total, minimum one for display. */
+export function countPages(total: number): number {
+  return Math.max(1, Math.ceil(total / PAGE_SIZE));
 }
 
-function isStatus(value: unknown): value is TicketStatus {
-  return typeof value === 'string' && (TICKET_STATUSES as readonly string[]).includes(value);
-}
-
-export function parseTicket(data: unknown): Ticket {
-  const value = data as Partial<Record<keyof Ticket, unknown>> | null;
-  if (
-    typeof value !== 'object' || value === null ||
-    !Number.isSafeInteger(value.id) ||
-    typeof value.title !== 'string' ||
-    !(value.description === null || typeof value.description === 'string') ||
-    !isStatus(value.status) ||
-    typeof value.created_at !== 'string' || Number.isNaN(Date.parse(value.created_at))
-  ) {
-    invalid();
-  }
-  return {
-    id: value.id as number,
-    title: value.title,
-    description: value.description as string | null,
-    status: value.status,
-    created_at: value.created_at,
-  };
-}
-
-export function parseTicketPage(data: unknown): TicketPage {
-  const value = data as Partial<Record<keyof TicketPage, unknown>> | null;
-  if (
-    typeof value !== 'object' || value === null || !Array.isArray(value.items) ||
-    !Number.isSafeInteger(value.page) || !Number.isSafeInteger(value.pageSize) || !Number.isSafeInteger(value.total)
-  ) {
-    invalid();
-  }
-  return {
-    items: value.items.map(parseTicket),
-    page: value.page as number,
-    pageSize: value.pageSize as number,
-    total: value.total as number,
-  };
+function isPositiveSafeInteger(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 1;
 }
 
 /** Builds the query string from the applied query; blank search and "all statuses" are omitted. */
@@ -90,19 +29,15 @@ export function toSearchParams(query: TicketListQuery): string {
 }
 
 export async function fetchTickets(query: TicketListQuery, signal?: AbortSignal): Promise<TicketPage> {
-  if (!Number.isSafeInteger(query.page) || query.page < 1) {
-    throw new Error('Invalid page');
-  }
-  return requestJson(`/api/tickets${toSearchParams(query)}`, { signal, parse: parseTicketPage });
+  if (!isPositiveSafeInteger(query.page)) throw new Error('Invalid page');
+  return requestJson(`${TICKETS_PATH}${toSearchParams(query)}`, { signal, parse: parseTicketPage });
 }
 
 export async function createTicket(input: CreateTicketRequest): Promise<Ticket> {
-  return requestJson('/api/tickets', { method: 'POST', body: input, parse: parseTicket });
+  return requestJson(TICKETS_PATH, { method: 'POST', body: input, parse: parseTicket });
 }
 
 export async function updateTicketStatus(id: number, status: TicketStatus): Promise<Ticket> {
-  if (!Number.isSafeInteger(id) || id < 1 || !isStatus(status)) {
-    throw new Error('Invalid status update');
-  }
-  return requestJson(`/api/tickets/${id}/status`, { method: 'PATCH', body: { status }, parse: parseTicket });
+  if (!isPositiveSafeInteger(id) || !isTicketStatus(status)) throw new Error('Invalid status update');
+  return requestJson(`${TICKETS_PATH}/${id}/status`, { method: 'PATCH', body: { status }, parse: parseTicket });
 }

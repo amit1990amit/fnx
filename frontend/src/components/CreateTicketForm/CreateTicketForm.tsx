@@ -1,14 +1,11 @@
 import { useId } from 'react';
 import { useTicketForm } from '../../hooks/useTicketForm';
-import type { Ticket } from '../../interfaces/Ticket';
 import type { TicketFormField } from '../../types/ticketForm';
 import styles from './CreateTicketForm.module.css';
-import { TEXTS } from '../../texts';
-import { fieldErrorId, FormField } from '../FormField/FormField';
-
-interface CreateTicketFormProps {
-  onCreated: (ticket: Ticket) => void;
-}
+import { TEXTS } from '../../lang/heb';
+import { FormField } from '../FormField/FormField';
+import { fieldErrorId } from '../../functions/aria';
+import type { CreateTicketFormProps } from '../../interfaces/CreateTicketFormProps';
 
 export function CreateTicketForm({ onCreated }: CreateTicketFormProps) {
   const id = useId();

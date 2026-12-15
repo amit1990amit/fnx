@@ -1,11 +1,6 @@
 import styles from './ErrorMessage.module.css';
-import { TEXTS } from '../../texts';
-
-interface ErrorMessageProps {
-  message: string;
-  /** When given, a retry button is shown next to the message. */
-  onRetry?: () => void;
-}
+import { TEXTS } from '../../lang/heb';
+import type { ErrorMessageProps } from '../../interfaces/ErrorMessageProps';
 
 export function ErrorMessage({ message, onRetry }: ErrorMessageProps) {
   return (

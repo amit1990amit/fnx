@@ -1,11 +1,4 @@
-import type { TicketStatus } from '../../../models/TicketStatus';
-
-export interface DemoTicket {
-  title: string;
-  description: string | null;
-  status: TicketStatus;
-  createdAt: string;
-}
+import type { DemoTicket } from '../../../interfaces/DemoTicket';
 
 /**
  * 25 demo tickets: 9 open, 8 in progress, 8 closed, spread over past dates.

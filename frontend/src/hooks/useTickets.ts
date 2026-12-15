@@ -1,9 +1,9 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createTicket, fetchTickets, updateTicketStatus } from '../api/tickets';
 import type { Ticket, TicketPage, UpdateTicketStatusRequest } from '../interfaces/Ticket';
 import type { TicketListQuery } from '../interfaces/TicketListQuery';
-
-type TicketListKey = readonly ['tickets', 'list', TicketListQuery];
+import type { TicketListKey } from '../types/queryKeys';
+import { listQueryOf } from '../functions/queryKeys';
 
 export const ticketKeys = {
   all: ['tickets'] as const,
@@ -11,11 +11,6 @@ export const ticketKeys = {
   // The fields are copied so that no extra property of the caller's object can end up in the key.
   list: ({ search, status, page }: TicketListQuery): TicketListKey => ['tickets', 'list', { search, status, page }],
 };
-
-/** The list query a cached key was built from, read by name rather than by position. */
-function listQueryOf(queryKey: QueryKey): TicketListQuery {
-  return (queryKey as TicketListKey)[2];
-}
 
 /**
  * Reads one page for the applied query. The AbortSignal is forwarded, so a superseded read is

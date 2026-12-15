@@ -1,14 +1,10 @@
 import { useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { TICKET_STATUSES, type TicketStatus } from '../../enums/TicketStatus';
-import type { SearchFilters } from '../../interfaces/TicketListQuery';
 import { STATUS_LABELS } from '../../format';
 import { validateSearch } from '../../validation/searchForm';
 import styles from './TicketSearch.module.css';
-import { TEXTS } from '../../texts';
-
-interface TicketSearchProps {
-  onSearch: (filters: SearchFilters) => void;
-}
+import { TEXTS } from '../../lang/heb';
+import type { TicketSearchProps } from '../../interfaces/TicketSearchProps';
 
 /** Draft inputs stay local; nothing is requested until the search button or Enter. */
 export function TicketSearch({ onSearch }: TicketSearchProps) {

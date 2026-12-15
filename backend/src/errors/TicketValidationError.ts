@@ -1,6 +1,4 @@
-export type TicketField = 'title' | 'description' | 'status' | 'search' | 'page' | 'id';
-
-export type TicketFieldErrors = Partial<Record<TicketField, string>>;
+import type { TicketFieldErrors } from '../types/ticketFields';
 
 /** Business validation failure. Messages are safe, user-facing Hebrew text. */
 export class TicketValidationError extends Error {

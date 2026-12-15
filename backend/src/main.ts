@@ -1,13 +1,11 @@
 import 'reflect-metadata';
 import type { Server } from 'node:http';
-import { describeStartupError, loadConfig } from './infrastructure/config/config';
+import { loadConfig } from './infrastructure/config/config';
 import { createDataSource, initializeDataSource } from './infrastructure/database/data-source';
 import { configureContainer, createDependencies } from './infrastructure/di/ioc';
 import { createApp } from './infrastructure/http/app';
-import { jsonLogWriter } from './infrastructure/http/middleware/requestLogger';
-
-const log = (level: 'info' | 'error', message: string, extra: Record<string, unknown> = {}) =>
-  jsonLogWriter({ level, message, ...extra });
+import { log } from './functions/log';
+import { describeStartupError } from './functions/startupError';
 
 /**
  * Starts the API with the runtime database user. Migrations and the demo seed run earlier,

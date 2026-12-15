@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { countCodePoints } from './codePoints';
+import { countCodePoints } from '../functions/codePoints';
 import { MESSAGES, validateDescription, validateTicketForm, validateTitle } from './ticketForm';
 
 type ContractValue = string | { repeat: string; times: number; pad?: string };

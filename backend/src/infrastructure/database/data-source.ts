@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import type { DatabaseConfig } from '../config/config';
+import type { DatabaseConfig } from '../../interfaces/DatabaseConfig';
 import { TicketEntity } from '../../entities/TicketEntity';
+import { sleep } from '../../functions/sleep';
 import { CreateTickets1765584000000 } from './migrations/1765584000000-CreateTickets';
 
 /** Builds the single MySQL DataSource for this process. Schema changes happen only through migrations. */
@@ -31,8 +32,6 @@ export function createDataSource(config: DatabaseConfig): DataSource {
     extra: { connectionLimit: 10 },
   });
 }
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Bounded wait for the database: fails clearly after the last attempt instead of hanging. */
 export async function initializeDataSource(

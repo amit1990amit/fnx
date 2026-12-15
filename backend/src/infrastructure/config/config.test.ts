@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, describeStartupError, loadConfig } from './config';
+import { loadConfig } from './config';
+import { ConfigError } from '../../classes/ConfigError';
+import { describeStartupError } from '../../functions/startupError';
 
 const VALID_ENV = {
   DB_HOST: 'mysql',

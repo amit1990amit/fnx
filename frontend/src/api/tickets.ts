@@ -1,5 +1,7 @@
 /** Typed ticket requests. Every parameter travels in the JSON body, never in the URL. */
-import { isTicketStatus, type TicketStatus } from '../enums/TicketStatus';
+import type { TicketStatus } from '../enums/TicketStatus';
+import { isTicketStatus } from '../functions/ticketStatus';
+import { isPositiveSafeInteger } from '../functions/numbers';
 import type { CreateTicketRequest, ListTicketsRequest, Ticket, TicketPage, UpdateTicketStatusRequest } from '../interfaces/Ticket';
 import type { TicketListQuery } from '../interfaces/TicketListQuery';
 import { requestJson } from './httpClient';
@@ -8,10 +10,6 @@ import { parseTicket, parseTicketPage } from './ticketParsers';
 const TICKETS_PATH = '/api/tickets';
 const SEARCH_PATH = `${TICKETS_PATH}/search`;
 const STATUS_PATH = `${TICKETS_PATH}/status`;
-
-function isPositiveSafeInteger(value: number): boolean {
-  return Number.isSafeInteger(value) && value >= 1;
-}
 
 /** Builds the list body from the applied query; blank search and "all statuses" are omitted. */
 export function toListRequest(query: TicketListQuery): ListTicketsRequest {

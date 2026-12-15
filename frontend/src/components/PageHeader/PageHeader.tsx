@@ -1,5 +1,5 @@
 import styles from './PageHeader.module.css';
-import { TEXTS } from '../../texts';
+import { TEXTS } from '../../lang/heb';
 
 export function PageHeader() {
   return (

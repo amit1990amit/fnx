@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STATUS_LABELS, displayDescription, formatDate } from './format';
+import { STATUS_LABELS } from './format';
+import { displayDescription, formatDate } from './functions/format';
 
 describe('STATUS_LABELS', () => {
   it('maps every status to Hebrew', () => {

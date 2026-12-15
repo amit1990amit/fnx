@@ -1,14 +1,6 @@
 import styles from './Pagination.module.css';
-import { TEXTS } from '../../texts';
-
-interface PaginationProps {
-  page: number;
-  /** Null until the first response tells how many pages exist. */
-  totalPages: number | null;
-  disabled: boolean;
-  onPrevious: () => void;
-  onNext: () => void;
-}
+import { TEXTS } from '../../lang/heb';
+import type { PaginationProps } from '../../interfaces/PaginationProps';
 
 export function Pagination({ page, totalPages, disabled, onPrevious, onNext }: PaginationProps) {
   return (

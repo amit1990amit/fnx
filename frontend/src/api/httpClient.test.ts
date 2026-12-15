@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { delay, http, HttpResponse, server } from '../testUtils';
-import { ApiError, FALLBACK_MESSAGES, requestJson } from './httpClient';
+import { FALLBACK_MESSAGES, requestJson } from './httpClient';
+import { ApiError } from '../classes/ApiError';
 
 const parseAny = (data: unknown) => data;
 const parseObject = (data: unknown) => {

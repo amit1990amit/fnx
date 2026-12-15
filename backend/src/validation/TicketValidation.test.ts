@@ -5,12 +5,12 @@ import type { ListTicketsModel } from '../models/ListTicketsModel';
 import {
   MAX_PAGE,
   VALIDATION_MESSAGES,
-  countCodePoints,
   parsePositiveInteger,
   validateListQuery,
   validateNewTicket,
   validateStatus,
 } from './TicketValidation';
+import { countCodePoints } from '../functions/codePoints';
 
 /** Runtime values that the model types forbid but a caller could still send. */
 const rawTicket = (input: Record<string, unknown>) => input as unknown as CreateTicketModel;

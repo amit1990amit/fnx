@@ -1,5 +1,5 @@
 import styles from './TicketTable.module.css';
-import { TEXTS } from '../../texts';
+import { TEXTS } from '../../lang/heb';
 
 /** Column headings in RTL order; the column classes share their widths with TicketTableItem. */
 export function TicketTableHeader() {

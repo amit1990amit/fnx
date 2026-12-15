@@ -49,6 +49,8 @@ compose.e2e.yaml        בדיקות דפדפן: שתי סביבות מבודד�
 contracts/              מקרי אימות משותפים לבדיקות הדפדפן ולבדיקות ה־API
 backend/src/
   controllers/ dto/ models/ services/ repositories/ entities/ errors/ validation/
+  interfaces/ types/    ממשקים וטיפוסי עזר שאינם DTO או מודל (config, DI, לוג, שדות שגיאה)
+  functions/ classes/   פונקציות עזר לפי נושא ומחלקות עזר (ConfigError, ControllerContainer...)
   main.ts               הפעלת ה־API (משתמש runtime)
   migrate.ts            הכנת המסד: migrations ו־seed (משתמש owner, שירות migrate)
   infrastructure/       config, database (DataSource, migrations, seed), di (ioc), http (app, middleware, swagger)
@@ -56,7 +58,8 @@ backend/src/
 frontend/src/
   App.tsx main.tsx format.ts
   api/ hooks/ components/ validation/
-  enums/ interfaces/ types/   ‏enums (const objects), ממשקי API ושאילתה, טיפוסי עזר
+  enums/ interfaces/ types/   ‏enums (const objects), ממשקי API, שאילתה ו־props, טיפוסי עזר
+  functions/ classes/   פונקציות עזר (שגיאות HTTP, פורמט, עימוד) ומחלקת ApiError
 e2e/tests/              תרחישי Playwright
 ```
 

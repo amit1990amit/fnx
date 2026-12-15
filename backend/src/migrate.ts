@@ -1,11 +1,9 @@
 import 'reflect-metadata';
-import { describeStartupError, loadConfig } from './infrastructure/config/config';
+import { loadConfig } from './infrastructure/config/config';
 import { createDataSource, initializeDataSource } from './infrastructure/database/data-source';
 import { seedDemoData } from './infrastructure/database/seed/seedDemoData';
-import { jsonLogWriter } from './infrastructure/http/middleware/requestLogger';
-
-const log = (level: 'info' | 'error', message: string, extra: Record<string, unknown> = {}) =>
-  jsonLogWriter({ level, message, ...extra });
+import { log } from './functions/log';
+import { describeStartupError } from './functions/startupError';
 
 /**
  * One-shot database preparation, run before the API starts (the "migrate" Compose service).

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fieldErrorId, FormField } from './FormField';
+import { FormField } from './FormField';
+import { fieldErrorId } from '../../functions/aria';
 
 describe('FormField', () => {
   it('associates the label with the control', () => {

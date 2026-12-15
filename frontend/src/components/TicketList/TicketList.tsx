@@ -1,22 +1,10 @@
 import styles from './TicketList.module.css';
-import { errorMessage } from '../../api/httpClient';
-import type { Ticket } from '../../interfaces/Ticket';
-import { TEXTS } from '../../texts';
+import { errorMessage } from '../../functions/apiErrors';
+import { TEXTS } from '../../lang/heb';
 import { ErrorMessage } from '../ErrorMessage/ErrorMessage';
 import { Pagination } from '../Pagination/Pagination';
 import { TicketTable } from '../TicketTable/TicketTable';
-
-interface TicketListProps {
-  /** Undefined until the first response arrives. */
-  tickets: Ticket[] | undefined;
-  loading: boolean;
-  error: Error | null;
-  page: number;
-  totalPages: number | null;
-  onRetry: () => void;
-  onPrevious: () => void;
-  onNext: () => void;
-}
+import type { TicketListProps } from '../../interfaces/TicketListProps';
 
 /** The list panel: load/empty/error feedback, the ticket table and paging. */
 export function TicketList({

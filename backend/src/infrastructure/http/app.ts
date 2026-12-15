@@ -3,14 +3,10 @@ import { RegisterRoutes } from '../../generated/routes';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { jsonBody } from './middleware/jsonBody';
 import { requestId } from './middleware/requestId';
-import { jsonLogWriter, requestLogger, type LogWriter } from './middleware/requestLogger';
+import { jsonLogWriter, requestLogger } from './middleware/requestLogger';
 import { securityHeaders } from './middleware/securityHeaders';
 import { createDocsRouter } from './swaggerDocs';
-
-export interface AppOptions {
-  docsEnabled: boolean;
-  log?: LogWriter;
-}
+import type { AppOptions } from '../../interfaces/AppOptions';
 
 /**
  * Builds the Express app without binding a port, so tests can drive it with Supertest.

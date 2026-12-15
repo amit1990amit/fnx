@@ -16,10 +16,16 @@ Use flat folders directly under `backend/src/`. Do not add a `modules/` or per-f
 | dto/ | CreateTicketDto.ts, ListTicketsQueryDto.ts, UpdateTicketStatusDto.ts, TicketResponseDto.ts, TicketPageDto.ts and ApiErrorDto.ts. One public transport shape per file. |
 | models/ | Ticket.ts and TicketStatus.ts define application data independent of HTTP and TypeORM. CreateTicketModel.ts, ListTicketsModel.ts and UpdateTicketStatusModel.ts are the input model classes the controller builds and the service receives, one class per file. |
 | services/ | TicketsService.ts owns creation rules, listing and status changes. No Express request, HTTP codes or database client. |
-| repositories/ | TicketsRepository.ts defines the persistence interface using application types only. TypeOrmTicketsRepository.ts implements it and owns ticket queries, database mapping and transactions. |
+| repositories/ | TicketsRepository.ts defines the persistence interface using application types only. TypeOrmTicketsRepository.ts implements it and owns ticket queries and transactions; it maps rows with functions/ticketMapping.ts. |
 | entities/ | TicketEntity.ts defines the TypeORM table mapping. Keep entity decorators out of DTOs and domain models. |
 | errors/ | Domain errors (validation failure, ticket not found). |
 | validation/ | TicketValidation.ts holds pure normalization and business validation called by the service. |
+| interfaces/ | Object shapes used outside dto/ and models/, one interface per file: AppConfig.ts, DatabaseConfig.ts, AppOptions.ts, AppDependencies.ts, DemoTicket.ts and NormalizedListQuery.ts. |
+| types/ | Type aliases and unions: env.ts, di.ts, logging.ts and ticketFields.ts. |
+| functions/ | Helper functions grouped by topic, one file per topic: env.ts, startupError.ts, log.ts, sleep.ts, httpRequest.ts, httpErrors.ts, tsoaFields.ts, ticketStatus.ts, codePoints.ts, likePattern.ts and ticketMapping.ts. |
+| classes/ | Helper classes, one per file: ConfigError.ts, UnsupportedMediaTypeError.ts and ControllerContainer.ts (the tsoa container adapter; ioc.ts keeps the registrations). |
+
+Implementation files (config, composition root, app factory, middleware, seed, validation, repositories, entry points) hold only their own logic: they declare no standalone interface or type alias and no module-level helper function or helper class, and import them from interfaces/, types/, functions/ or classes/. Controllers, services, repositories, entities, models, DTOs and domain errors keep their designated folders. Closures that use a function's own local state stay inside it.
 
 Shared backend locations are relative to `backend/`.
 
@@ -58,14 +64,16 @@ Use React, Vite, TanStack Query v5 and CSS Modules. Use flat folders directly un
 | Path | Responsibility |
 | --- | --- |
 | main.tsx, App.tsx | Providers and page composition. |
-| api/ | The HTTP boundary only: build requests, send them, check response shapes and classify failures. httpClient.ts is the one fetch wrapper. tickets.ts holds the typed ticket requests and ticketParsers.ts the runtime checks of success bodies (no backend imports). No screen rules or display calculations; those belong in hooks/. |
+| api/ | The HTTP boundary only: build requests, send them, check response shapes and classify failures. httpClient.ts is the one fetch wrapper. tickets.ts holds the typed ticket requests and ticketParsers.ts the runtime checks of success bodies (no backend imports). No screen rules or display calculations. Failure classification helpers live in functions/apiErrors.ts and ApiError in classes/. |
 | enums/ | TicketStatus.ts and ApiErrorKind.ts as `as const` objects with a derived union type, so values stay the JSON strings. |
-| interfaces/ | Object shapes: API types aligned with OpenAPI (Ticket.ts), the list query (TicketListQuery.ts) and RequestOptions.ts. Component props stay with their component. |
-| types/ | Type aliases and unions: http.ts and ticketForm.ts. |
+| interfaces/ | Object shapes: API types aligned with OpenAPI (Ticket.ts), the list query (TicketListQuery.ts) and RequestOptions.ts. Component props live here too, one `<Component>Props.ts` per component, imported by the component. |
+| types/ | Type aliases and unions: http.ts, ticketForm.ts and queryKeys.ts. Hooks and components declare no local type aliases. |
+| functions/ | Helper functions grouped by topic: apiErrors.ts, responseShape.ts, numbers.ts, ticketStatus.ts, format.ts (date and description display), codePoints.ts, aria.ts, ticketList.ts (page count, query comparison) and queryKeys.ts. Components, hooks and api files import them and declare no module-level helpers. |
+| classes/ | Helper classes, one per file: ApiError.ts. |
 | hooks/ | List queries and mutations (useTickets.ts), list screen state (useTicketListView.ts) and creation form state (useTicketForm.ts). |
 | components/ | PageHeader, TicketSearch, TicketList, TicketTable, StatusSelect, Pagination, CreateTicketForm, FormField and ErrorMessage each get a folder with component, CSS module and tests. TicketList is the list panel (error, loading and empty states, table and paging). TicketTableHeader and TicketTableItem are internal parts of TicketTable: they live in its folder, share its CSS module and are tested through it. |
 | validation/ | Pure form validation and boundary tests. |
-| format.ts | Hebrew status labels and date formatting. |
+| format.ts | Hebrew status labels. Date and description formatting live in functions/format.ts. |
 
 Keep compose.yaml, README.md, .env.example and this guide at the root. Put browser scenarios in e2e/. Colocate unit tests with source. Avoid generic base repositories, Redux and extra services for this screen.
 

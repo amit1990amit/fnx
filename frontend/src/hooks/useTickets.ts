@@ -31,10 +31,8 @@ export function useCreateTicket() {
 }
 
 /**
- * After the server commits, the saved ticket is written into every cached list, so its row shows the
- * committed status at once, and the list on screen is refetched for the applied query (rows that left the
- * filter, totals, the empty-page fallback). Both run here and not in a per-call callback, because TanStack
- * Query skips per-call callbacks when the row unmounted while the write was pending.
+ * On success: put the saved ticket into the cached lists, then refetch the list on screen.
+ * This runs in the hook, not in mutate()'s callbacks, which TanStack Query skips if the row has unmounted.
  */
 export function useUpdateTicketStatus() {
   const queryClient = useQueryClient();
@@ -42,10 +40,7 @@ export function useUpdateTicketStatus() {
     mutationFn: ({ id, status }: UpdateTicketStatusRequest) => updateTicketStatus(id, status),
     retry: false,
     onSuccess: (saved: Ticket) => {
-      // Patched: the list on screen, so its row shows the committed status until the refetch (which removes it if it
-      // left the filter, and keeps it truthful if that refetch fails), and cached lists the ticket still matches.
-      // Not patched: a cached status-filtered list it has left, which would otherwise show e.g. a closed row inside
-      // "open" when shown again; it refetches then.
+      // Patch the list on screen and cached lists the ticket still matches; skip cached lists filtered to another status.
       const shouldPatch = (query: Query) => {
         const listStatus = query.queryKey[3];
         return query.isActive() || listStatus === null || listStatus === saved.status;

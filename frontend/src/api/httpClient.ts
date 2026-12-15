@@ -1,8 +1,4 @@
-/*
- * The single fetch wrapper (see AGENTS.md). Sends JSON, enforces a timeout, and turns every failure
- * into an ApiError whose message is safe Hebrew text. errorMessage and isUncertainFailure live here
- * because they rely on that guarantee.
- */
+/** The single fetch wrapper: sends JSON, enforces a timeout and turns every failure into an ApiError with safe Hebrew text. */
 import { ApiErrorKind } from '../enums/ApiErrorKind';
 import type { RequestOptions } from '../interfaces/RequestOptions';
 import type { FieldErrors } from '../types/http';

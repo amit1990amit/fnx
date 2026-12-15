@@ -1,9 +1,4 @@
-/*
- * api/ is the HTTP boundary only: build requests, send them through httpClient, check response
- * shapes and classify failures. Screen rules and display calculations belong in hooks/.
- * This file: the typed ticket requests. Shapes live in interfaces/Ticket.ts, aligned with /api/openapi.json.
- * Every parameter travels in a JSON body; no request uses the URL path or query string.
- */
+/** Typed ticket requests. Every parameter travels in the JSON body, never in the URL. */
 import { isTicketStatus, type TicketStatus } from '../enums/TicketStatus';
 import type { CreateTicketRequest, ListTicketsRequest, Ticket, TicketPage, UpdateTicketStatusRequest } from '../interfaces/Ticket';
 import type { TicketListQuery } from '../interfaces/TicketListQuery';

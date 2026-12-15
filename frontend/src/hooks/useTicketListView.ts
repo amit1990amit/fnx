@@ -35,11 +35,7 @@ export function useTicketListView() {
     setApplied({ ...applied, page: Math.min(applied.page - 1, countPages(current)) });
   }
 
-  // Why a ref and not just `applied`: resetAfterCreate runs from the create mutation's onSuccess, a
-  // callback captured when the user clicked the create button. If the user searched while the create was
-  // pending, that callback's `applied` is the old, unfiltered query, so comparing against it made
-  // sameQuery() return true and only refetch the list that was filtered in the meantime. The
-  // filters stayed applied while the search box was cleared. The ref always holds the query on screen.
+  // A ref, because resetAfterCreate may run from a callback captured before a newer search was applied.
   const appliedRef = useRef(applied);
   useEffect(() => {
     appliedRef.current = applied;

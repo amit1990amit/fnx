@@ -41,6 +41,13 @@ describe('TicketList', () => {
     expect(screen.getByText('פנייה 1')).toBeInTheDocument();
   });
 
+  it('keeps the rows next to the error when a refresh fails', () => {
+    setup({ tickets: [makeTicket(1)], error: new Error('refresh failed') });
+    expect(screen.getByRole('alert')).toHaveTextContent('טעינת הפניות נכשלה');
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.queryByText('לא נמצאו פניות')).toBeNull();
+  });
+
   it('shows a Hebrew fallback and retries on failure, hiding the loading message', async () => {
     const user = userEvent.setup();
     const { onRetry } = setup({ loading: true, error: new Error('raw internal text') });

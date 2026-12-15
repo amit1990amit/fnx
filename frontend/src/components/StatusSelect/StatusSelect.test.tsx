@@ -91,6 +91,38 @@ describe('StatusSelect', () => {
     expect(screen.getByRole('combobox', { name: 'סטטוס פנייה 7' })).toHaveDisplayValue('סגורה');
   });
 
+  it('keeps showing the chosen value while pending even if a refresh changes the row', async () => {
+    const gate = deferred();
+    server.use(
+      http.patch('/api/tickets/7/status', async () => {
+        await gate.promise;
+        return HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' });
+      }),
+    );
+    const user = userEvent.setup();
+    const { rerender, client } = renderWithClient(<StatusSelect ticketId={7} status="open" onStatusChanged={vi.fn()} />);
+    const renderWithStatus = (status: 'open' | 'in_progress' | 'closed') =>
+      rerender(
+        <QueryClientProvider client={client}>
+          <StatusSelect ticketId={7} status={status} onStatusChanged={vi.fn()} />
+        </QueryClientProvider>,
+      );
+    const select = screen.getByRole('combobox', { name: 'סטטוס פנייה 7' });
+    await user.selectOptions(select, 'סגורה');
+
+    // Another row's refresh brings a change made elsewhere, then the old value again, while this write still runs.
+    renderWithStatus('in_progress');
+    expect(select).toHaveDisplayValue('סגורה');
+    renderWithStatus('open');
+    expect(select).toHaveDisplayValue('סגורה');
+    expect(select).toBeDisabled();
+
+    gate.resolve();
+    await waitFor(() => expect(select).toBeEnabled());
+    renderWithStatus('closed');
+    expect(select).toHaveDisplayValue('סגורה');
+  });
+
   it('follows later list values instead of a stale optimistic choice', async () => {
     server.use(http.patch('/api/tickets/7/status', () => HttpResponse.json({ id: 7, title: 'abc', description: null, status: 'closed', created_at: '2026-11-16T10:00:00.000Z' })));
     const user = userEvent.setup();

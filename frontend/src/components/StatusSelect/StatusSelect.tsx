@@ -22,14 +22,16 @@ interface StatusSelectProps {
 export function StatusSelect({ ticketId, status, onStatusChanged }: StatusSelectProps) {
   const id = useId();
   const mutation = useUpdateTicketStatus();
-  // The chosen value is shown while the list still holds the status it was chosen from.
+  // The chosen value is shown while its PATCH runs, and after it while the list still holds the status it was chosen from.
   const [optimisticChange, setOptimisticChange] = useState<{ from: TicketStatus; to: TicketStatus } | null>(null);
-  // Once the list moved away from the status the choice was made from, the choice is spent. Dropping it here
-  // (React's "adjust state on prop change" pattern) stops it from coming back if the list later returns to that status.
-  if (optimisticChange !== null && optimisticChange.from !== status) setOptimisticChange(null);
+  // Once the write settled and the list moved away from that status, the choice is spent. Dropping it here (React's
+  // "adjust state on prop change" pattern) stops it from coming back if the list later returns to that status. Not
+  // while pending: another row's refresh can change this row's prop before this row's own write finishes.
+  if (optimisticChange !== null && !mutation.isPending && optimisticChange.from !== status) setOptimisticChange(null);
   // Derived from the mutation: mutate() clears it when a new change starts.
   const error = mutation.isError ? errorMessage(mutation.error, UPDATE_FAILED) : null;
-  const displayedStatus = optimisticChange !== null && optimisticChange.from === status ? optimisticChange.to : status;
+  const displayedStatus =
+    optimisticChange !== null && (mutation.isPending || optimisticChange.from === status) ? optimisticChange.to : status;
 
   const handleChange = (nextStatus: TicketStatus) => {
     if (nextStatus === displayedStatus || mutation.isPending) return;

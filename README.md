@@ -72,8 +72,12 @@ backend/src/
 frontend/src/
   App.tsx main.tsx format.ts
   api/ hooks/ components/ validation/
+  utils/                httpClient.ts: מופע axios יחיד עם timeout וסיווג שגיאות
+  environment/          ENV: הגדרות זמן ריצה מ־public/environment/env.js
+  lang/                 טקסטים בעברית
+  constants/            ערכים קבועים: מגבלות אורך, הודעות, שאילתה התחלתית, timeout
   enums/ interfaces/ types/   ‏enums (const objects), ממשקי API, שאילתה ו־props, טיפוסי עזר
-  functions/ classes/   פונקציות עזר (שגיאות HTTP, פורמט, עימוד) ומחלקת ApiError
+  functions/ classes/   פונקציות עזר (שגיאות HTTP, פורמט, עימוד, מפתחות cache) ומחלקת ApiError
 e2e/tests/              תרחישי Playwright
 ```
 

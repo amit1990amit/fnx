@@ -53,9 +53,3 @@ export function useUpdateTicketStatus() {
     },
   });
 }
-
-/** Marks every ticket list stale without refetching, before switching to a new applied query. */
-export function useMarkTicketListsStale() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ticketKeys.all, refetchType: 'none' });
-}

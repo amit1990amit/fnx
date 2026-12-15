@@ -1,21 +1,9 @@
 /* Mirrors backend/src/validation/TicketValidation.ts. The server re-checks everything. */
-import type { TicketFormErrors, TicketFormField, TicketFormValues } from '../types/ticketForm';
+import type { TicketFormErrors, TicketFormValues } from '../types/ticketForm';
 import { countCodePoints } from '../functions/codePoints';
-import { TEXTS } from '../lang/heb';
+import { DESCRIPTION_MAX_LENGTH, MESSAGES, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '../constants/ticketForm';
 
-export const TITLE_MIN_LENGTH = 3;
-export const TITLE_MAX_LENGTH = 100;
-export const DESCRIPTION_MAX_LENGTH = 2000;
-
-export const MESSAGES = {
-  titleRequired: TEXTS.createForm.titleRequired,
-  titleLength: TEXTS.createForm.titleLength,
-  descriptionLength: TEXTS.createForm.descriptionLength,
-} as const;
-
-/** Form fields in display order, used for focusing the first invalid one. */
-export const TICKET_FORM_FIELDS: readonly TicketFormField[] = ['title', 'description'];
-
+/** Trims, then requires 3–100 code points. */
 export function validateTitle(title: string): string | undefined {
   const length = countCodePoints(title.trim());
   if (length === 0) return MESSAGES.titleRequired;
@@ -28,16 +16,12 @@ export function validateDescription(description: string): string | undefined {
   return countCodePoints(description) > DESCRIPTION_MAX_LENGTH ? MESSAGES.descriptionLength : undefined;
 }
 
-export const FIELD_VALIDATORS: Record<TicketFormField, (value: string) => string | undefined> = {
-  title: validateTitle,
-  description: validateDescription,
-};
-
+/** Validates the whole form and returns only the fields that have errors. */
 export function validateTicketForm(values: TicketFormValues): TicketFormErrors {
   const errors: TicketFormErrors = {};
-  for (const field of TICKET_FORM_FIELDS) {
-    const message = FIELD_VALIDATORS[field](values[field]);
-    if (message) errors[field] = message;
-  }
+  const titleError = validateTitle(values.title);
+  const descriptionError = validateDescription(values.description);
+  if (titleError) errors.title = titleError;
+  if (descriptionError) errors.description = descriptionError;
   return errors;
 }

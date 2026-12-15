@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { countPages, sameQuery } from '../functions/ticketList';
+import { countPages, fallbackPage, sameQuery } from '../functions/ticketList';
+import { INITIAL_QUERY } from '../constants/ticketList';
 import type { SearchFilters, TicketListQuery } from '../interfaces/TicketListQuery';
 import { useTicketList } from './useTickets';
-
-const INITIAL_QUERY: TicketListQuery = { search: '', status: null, page: 1 };
 
 /**
  * State of the list screen: the applied query (separate from the search drafts), paging, the
@@ -22,7 +21,7 @@ export function useTicketListView() {
 
   // A page that became empty (e.g. its last row left the filter) falls back to the preceding page.
   if (currentPageData && currentPageData.items.length === 0 && appliedQuery.page > 1 && !ticketList.isFetching) {
-    setAppliedQuery({ ...appliedQuery, page: Math.min(appliedQuery.page - 1, countPages(currentPageData)) });
+    setAppliedQuery({ ...appliedQuery, page: fallbackPage(appliedQuery.page, currentPageData) });
   }
 
   // A ref, because resetAfterCreate may run from a callback captured before a newer search was applied.

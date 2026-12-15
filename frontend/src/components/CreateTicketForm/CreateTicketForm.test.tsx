@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { MESSAGES } from '../../validation/ticketForm';
+import { MESSAGES } from '../../constants/ticketForm';
 import { deferred, FakeApi, http, HttpResponse, jsonError, renderWithClient, server } from '../../testUtils';
 import { CreateTicketForm } from './CreateTicketForm';
 

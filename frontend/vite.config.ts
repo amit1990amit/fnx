@@ -16,7 +16,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    setupFiles: ['./src/setupTests.ts'],
+    // env.js runs first, exactly as index.html loads it before the bundle.
+    setupFiles: ['./public/environment/env.js', './src/setupTests.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: { modules: { classNameStrategy: 'non-scoped' } },
   },

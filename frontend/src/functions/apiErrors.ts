@@ -6,11 +6,11 @@ import { TEXTS } from '../lang/heb';
 
 const MAX_SERVER_TEXT = 300;
 
-export function isSafeText(value: unknown): value is string {
+function isSafeText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '' && value.length <= MAX_SERVER_TEXT && !/[<>]/.test(value);
 }
 
-export function safeFieldErrors(raw: unknown): FieldErrors {
+function safeFieldErrors(raw: unknown): FieldErrors {
   const fieldErrors: FieldErrors = {};
   if (typeof raw === 'object' && raw !== null) {
     for (const [field, text] of Object.entries(raw)) {
@@ -35,8 +35,9 @@ export function invalidResponse(status: number): ApiError {
   return new ApiError(ApiErrorKind.InvalidResponse, TEXTS.httpErrors.invalidResponse, status);
 }
 
-export function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
+/** The error a superseded request rejects with, so TanStack Query recognizes it as a cancellation. */
+export function abortError(): DOMException {
+  return new DOMException('The operation was aborted.', 'AbortError');
 }
 
 /** True when a write may or may not have reached the server, because no response arrived. */

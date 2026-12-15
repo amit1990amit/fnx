@@ -1,35 +1,13 @@
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import { useTicketForm } from '../../hooks/useTicketForm';
 import type { Ticket } from '../../interfaces/Ticket';
 import type { TicketFormField } from '../../types/ticketForm';
 import styles from './CreateTicketForm.module.css';
 import { TEXTS } from '../../texts';
+import { fieldErrorId, FormField } from '../FormField/FormField';
 
 interface CreateTicketFormProps {
   onCreated: (ticket: Ticket) => void;
-}
-
-interface FieldProps {
-  inputId: string;
-  label: string;
-  error: string | undefined;
-  children: ReactNode;
-}
-
-function Field({ inputId, label, error, children }: FieldProps) {
-  return (
-    <div className={styles.field}>
-      <label htmlFor={inputId} className={styles.label}>
-        {label}
-      </label>
-      {children}
-      {error && (
-        <p id={`${inputId}-error`} className={styles.error}>
-          {error}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export function CreateTicketForm({ onCreated }: CreateTicketFormProps) {
@@ -41,7 +19,7 @@ export function CreateTicketForm({ onCreated }: CreateTicketFormProps) {
     id: inputId(field),
     value: form.values[field],
     'aria-invalid': form.errors[field] ? true : undefined,
-    'aria-describedby': form.errors[field] ? `${inputId(field)}-error` : undefined,
+    'aria-describedby': form.errors[field] ? fieldErrorId(inputId(field)) : undefined,
     ref: form.registerInput(field),
     onBlur: () => form.blur(field),
     onChange: (event: { target: { value: string } }) => form.change(field, event.target.value),
@@ -53,12 +31,12 @@ export function CreateTicketForm({ onCreated }: CreateTicketFormProps) {
         {TEXTS.createForm.heading}
       </h2>
       <form onSubmit={form.submit} noValidate>
-        <Field inputId={inputId('title')} label={TEXTS.createForm.title} error={form.errors.title}>
+        <FormField inputId={inputId('title')} label={TEXTS.createForm.title} error={form.errors.title}>
           <input {...sharedProps('title')} className={styles.input} type="text" autoComplete="off" />
-        </Field>
-        <Field inputId={inputId('description')} label={TEXTS.createForm.description} error={form.errors.description}>
+        </FormField>
+        <FormField inputId={inputId('description')} label={TEXTS.createForm.description} error={form.errors.description}>
           <textarea {...sharedProps('description')} className={styles.textarea} rows={5} />
-        </Field>
+        </FormField>
         <div aria-live="polite" className={styles.feedback}>
           {form.formError && <p className={styles.alert}>{form.formError}</p>}
           {form.notice && <p className={styles.notice}>{form.notice}</p>}
